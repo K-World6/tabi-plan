@@ -2,8 +2,9 @@ import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { APP_NAME } from "../config";
 import { today } from "../lib/dates";
 import { INSET, MAP_H, MAP_W, PREFS, SHAPES } from "../lib/japan";
-import { LEVEL, PREF_STATE, prefRows, tripState, type Level, type PrefRow } from "../lib/prefs";
-import { HomeHead, HomeNav, useTeamView } from "../ui/home";
+import { before, counted, LEVEL, PREF_STATE, prefRows, tripState, undecided, type Level, type PrefRow } from "../lib/prefs";
+import { mark, useStore } from "../lib/store";
+import { HomeHead, HomeNav } from "../ui/home";
 import { Icon } from "../ui/icon";
 import { ErrorLine, Sheet, useBusy } from "../ui/sheet";
 
@@ -23,9 +24,9 @@ const zoomAt = (v: View, k: number, cx: number, cy: number): View => {
 const year = (d: string) => `${+d.slice(0, 4)}年${+d.slice(5, 7)}月`;
 
 export function MapScreen() {
-  const data = useTeamView(), b = useBusy(), now = today();
-  const rows = useMemo(() => prefRows(data, now), [data, now]);
-  const [v, setV] = useState<View>({ k: 1, x: 0, y: 0 }), [open, setOpen] = useState<number | null>(null), [img, setImg] = useState("");
+  const { data, me } = useStore(), b = useBusy(), now = today();
+  const rows = useMemo(() => prefRows(data, me, now), [data, me, now]);
+  const [v, setV] = useState<View>({ k: 1, x: 0, y: 0 }), [open, setOpen] = useState<number | null>(null), [sheet, setSheet] = useState<"" | "visits" | "trips">(""), [img, setImg] = useState("");
   const svg = useRef<SVGSVGElement>(null), pts = useRef(new Map<number, { x: number; y: number }>()), moved = useRef(false);
   const state = new Map(rows.map((r) => [r.pref, r.level])), done = rows.filter((r) => r.state === "done").length;
 
@@ -45,11 +46,11 @@ export function MapScreen() {
   };
   const up = (e: PointerEvent) => { pts.current.delete(e.pointerId); };
   const step = (f: number) => setV((c) => zoomAt(c, c.k * f, MAP_W / 2, MAP_H / 2));
-  const row = open === null ? null : rows.find((r) => r.pref === open);
+  const row = open === null ? null : rows.find((r) => r.pref === open), wait = undecided(data, me).length;
 
   return (
     <>
-      <HomeHead title="マップ" />
+      <HomeHead title="マップ" mine />
       <main className="scroll" data-scroll>
         <section className="glass mapbox">
           <div className="legend"><strong>行った <b>{done}</b><small> / 47</small></strong>
@@ -72,20 +73,41 @@ export function MapScreen() {
           </div>
         </section>
         <ErrorLine text={b.error} />
+        <div className="glass group">
+          <button className="line-btn" onClick={() => setSheet("visits")}><span>前に行った回数を入れる</span><Icon n="fwd" s={17} /></button>
+          {data.trips.length > 0 && <button className="line-btn" onClick={() => setSheet("trips")}><span>数える旅行を選ぶ</span><span className="sub">{wait > 0 && <b className="todo-n">未選択 {wait}件</b>}<Icon n="fwd" s={17} /></span></button>}
+        </div>
         {rows.length > 0 ? <div className="glass group">{rows.map((r) => (
           <button key={r.pref} className="line-btn" onClick={() => setOpen(r.pref)}><span className="prefname"><i style={{ background: COLOR[r.level] }} />{PREFS[r.pref]}</span><span className="sub">{r.count ? `${r.count}回 行った` : PREF_STATE[r.state]}<Icon n="fwd" s={17} /></span></button>))}</div>
-          : <p className="empty">旅行の「行き先」に都道府県や地名を入れると、地図に色がつきます。</p>}
-        {rows.length > 0 && <p className="hint pad">旅行の「行き先」と名前から、都道府県を読み取っています。違う時は「行き先」を直してください。</p>}
+          : <p className="empty">地図の都道府県を押すと、行った回数を入れられます。旅行の「行き先」に都道府県や地名を入れても、色がつきます。</p>}
+        <p className="hint pad">このマップは自分だけに見えます。旅行の「行き先」と名前から、都道府県を読み取っています。違う時は「行き先」を直してください。</p>
       </main>
       <HomeNav tab="map" />
       {open !== null && <Sheet title={PREFS[open]} onClose={() => setOpen(null)}>
-        {row ? <div className="glass group">{row.trips.map((t) => (
+        <Visits pref={open} label="このアプリを使う前に行った回数" />
+        {row?.trips.length ? <div className="glass group">{row.trips.map((t) => (
           <a key={t.id} className="line-btn" href={`#/trip/${t.id}`}><span>{t.title}</span><span className="sub">{t.start_date ? `${year(t.start_date)}　` : ""}{PREF_STATE[tripState(t, now)]}<Icon n="fwd" s={17} /></span></a>))}</div>
-          : <p className="hint">この都道府県の旅行はまだありません。</p>}
+          : <p className="hint">このアプリの旅行はまだありません。</p>}
       </Sheet>}
+      {sheet === "visits" && <Sheet title="前に行った回数" onClose={() => setSheet("")}>
+        <p className="hint">このアプリを使う前に行った回数です。アプリの旅行の分は自動で足されます。</p>
+        <div>{PREFS.map((p, i) => <Visits key={p} pref={i} label={p} />)}</div></Sheet>}
+      {sheet === "trips" && <Sheet title="数える旅行" onClose={() => setSheet("")}>
+        <p className="hint">行く旅行だけを選ぶと、自分のマップに色がつきます。ほかの人の画面には影響しません。</p>
+        <div>{[...data.trips].sort((x, y) => (y.start_date ?? "9999").localeCompare(x.start_date ?? "9999")).map((t) => { const on = counted(data, t, me), un = !data.went.some((w) => w.trip_id === t.id) && t.created_by !== me; return (
+          <div key={t.id} className="pick"><span><strong>{t.title}</strong><span className="sub">{t.start_date ? year(t.start_date) : "日程未定"}{data.teams.length > 1 ? `　${data.teams.find((x) => x.id === t.team_id)?.name ?? ""}` : ""}</span></span>
+            <span className="two-way" role="group" aria-label={t.title}><button aria-pressed={on} onClick={() => void mark({ trip_id: t.id, went: true })}>数える</button><button aria-pressed={!on && !un} onClick={() => void mark({ trip_id: t.id, went: false })}>数えない</button></span></div>); })}</div></Sheet>}
       {img && <Sheet title="画像で保存" onClose={() => setImg("")} foot={<ShareImage src={img} />}><img className="shot" src={img} alt="行った都道府県の地図" /><p className="hint">画像を長押しすると、写真に保存できます。</p></Sheet>}
     </>
   );
+}
+
+function Visits({ pref, label }: { pref: number; label: string }) {
+  const n = before(useStore().data, pref), put = (d: number) => void mark({ pref: pref + 1, count: Math.min(999, Math.max(0, n + d)) });
+  return <div className="pick"><span>{label}</span><span className="stepper">
+    <button className="ibtn" aria-label={`${PREFS[pref]}を1回減らす`} disabled={!n} onClick={() => put(-1)}><Icon n="minus" /></button>
+    <b aria-live="polite">{n}<small>回</small></b>
+    <button className="ibtn" aria-label={`${PREFS[pref]}を1回増やす`} onClick={() => put(1)}><Icon n="plus" /></button></span></div>;
 }
 
 function ShareImage({ src }: { src: string }) {

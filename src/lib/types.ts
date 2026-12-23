@@ -19,11 +19,15 @@ export interface Expense {
   paid_by: string | null; private: boolean; created_by: string | null;
   updated_by: string | null; updated_at: string; deleted_at: string | null;
 }
+/** 自分のマップ。本人にだけ返る */
+export interface Visit { pref: number; count: number } // pref は 1=北海道 … 47=沖縄
+export interface Went { trip_id: string; went: boolean }
+
 export interface Rows { trips: Trip; trip_items: Item; expenses: Expense }
 export type Table = keyof Rows;
 
-export interface Snapshot { teams: Team[]; trips: Trip[]; members: Member[]; profiles: Profile[]; items: Item[]; expenses: Expense[] }
-export const EMPTY: Snapshot = { teams: [], trips: [], members: [], profiles: [], items: [], expenses: [] };
+export interface Snapshot { teams: Team[]; trips: Trip[]; members: Member[]; profiles: Profile[]; items: Item[]; expenses: Expense[]; visits: Visit[]; went: Went[] }
+export const EMPTY: Snapshot = { teams: [], trips: [], members: [], profiles: [], items: [], expenses: [], visits: [], went: [] };
 
 export interface NewTrip { id: string; team_id: string; title: string; destination: string; start_date: string | null; end_date: string | null }
 
@@ -41,6 +45,8 @@ export interface Backend {
   deleteTeam(id: string): Promise<void>;
   createInvite(teamId: string): Promise<string>;
   removeMember(teamId: string, userId: string): Promise<void>;
+  setVisit(pref: number, count: number): Promise<void>;
+  setWent(tripId: string, went: boolean): Promise<void>;
   setName(name: string): Promise<void>;
   listAllMembers(): Promise<AdminProfile[]>;
   setBlocked(userId: string, blocked: boolean): Promise<void>;

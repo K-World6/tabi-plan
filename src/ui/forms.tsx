@@ -109,7 +109,7 @@ export function TripForm({ trip, close, created }: { trip: Trip | null; close: (
         {s.view}
         <Field label="旅行の名前"><input value={v.title} maxLength={80} placeholder="春の京都" onChange={(e) => up({ title: e.target.value })} /></Field>
         <div className="field"><Field label="行き先"><input value={v.destination} maxLength={80} placeholder="京都、奈良" onChange={(e) => up({ destination: e.target.value })} /></Field>
-          {(v.destination || v.title) && <p className="hint">{prefs.length ? `マップで色がつく所: ${prefs.map((p) => PREFS[p]).join("、")}` : "都道府県を入れると、マップに色がつきます"}</p>}</div>
+          {(v.destination || v.title) && <p className="hint">{prefs.length ? `マップでの都道府県: ${prefs.map((p) => PREFS[p]).join("、")}` : "都道府県を入れると、マップに色がつきます"}</p>}</div>
         <div className="two">
           <Field label="開始日"><input type="date" value={v.start_date ?? ""} onChange={(e) => {
             const d = e.target.value || null;

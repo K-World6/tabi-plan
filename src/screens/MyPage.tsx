@@ -37,7 +37,7 @@ export function MyPage() {
         <div className="glass group">{inLine() && <Line text="ブラウザで開く" value="ホーム画面に追加できます" on={() => void openInBrowser()} />}<Line text="利用規約" on={() => setOpen("terms")} /><Line text="プライバシーポリシー" on={() => setOpen("privacy")} />
           {CONTACT_URL && <a className="line-btn" href={CONTACT_URL} target="_blank" rel="noreferrer"><span>お問い合わせ</span><Icon n="fwd" s={17} /></a>}</div>
         <ErrorLine text={open ? "" : b.error} />
-        <DangerButton label="アカウントを削除" yes="削除する" busy={b.busy} ask="名前と「自分だけ」の費用が消えます。チームの旅行と共有の費用は、ほかのメンバーのために残ります。元に戻せません。"
+        <DangerButton label="アカウントを削除" yes="削除する" busy={b.busy} ask="名前、マップの記録、「自分だけ」の費用が消えます。チームの旅行と共有の費用は、ほかのメンバーのために残ります。元に戻せません。"
           onYes={() => void b.run(() => api().deleteAccount())} />
       </main>
       {open === "name" && <form onSubmit={(e) => { e.preventDefault(); const v = name.trim(); if (!v) return b.setError("名前を入れてください"); void b.run(async () => { await call((x) => x.setName(v)); set({ myName: v }); close(); }); }}>

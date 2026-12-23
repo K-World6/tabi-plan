@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AdminProfile, Backend, Expense, Item, Member, Profile, Rows, Table, Team, Trip } from "./types";
+import type { AdminProfile, Backend, Expense, Item, Member, Profile, Rows, Table, Team, Trip, Visit, Went } from "./types";
 
 const COLS: Record<Table, string> = {
   trips: "id,team_id,title,destination,start_date,end_date,note,created_by,updated_at",
@@ -36,15 +36,17 @@ export function supabaseBackend(sb: SupabaseClient, share: Backend["shareInvite"
   }
   const b: Backend = {
     async loadAll() {
-      const [teams, trips, members, profiles, items, expenses] = await Promise.all([
+      const [teams, trips, members, profiles, items, expenses, visits, went] = await Promise.all([
         all<Team>("teams", "id,name,created_at", ["created_at", "id"]),
         all<Trip>("trips", COLS.trips, ["id"]),
         all<Member>("team_members", "team_id,user_id,joined_at", ["team_id", "user_id"]),
         all<Profile>("profiles", "user_id,display_name,is_admin", ["user_id"]),
         all<Item>("trip_items", COLS.trip_items, ["id"], true),
         all<Expense>("expenses", COLS.expenses, ["id"], true),
+        all<Visit>("map_visits", "pref,count", ["pref"]),
+        all<Went>("map_trips", "trip_id,went", ["trip_id"]),
       ]);
-      return { teams, trips, members, profiles, items: items.map((i) => shape("trip_items", i)), expenses };
+      return { teams, trips, members, profiles, items: items.map((i) => shape("trip_items", i)), expenses, visits, went };
     },
     async insert(table, row) {
       const r = (await sb.from(table).insert(row as never).select(COLS[table]).maybeSingle()) as unknown as Res<Rows[typeof table]>;
@@ -72,6 +74,8 @@ export function supabaseBackend(sb: SupabaseClient, share: Backend["shareInvite"
     async deleteTeam(id) { must(await sb.from("teams").delete().eq("id", id)); },
     async createInvite(team) { return must(await sb.rpc("create_invite", { p_team: team })) as string; },
     async removeMember(team, user) { must(await sb.rpc("remove_team_member", { p_team: team, p_user: user })); },
+    async setVisit(pref, count) { must(await sb.from("map_visits").upsert({ user_id: await uid(), pref, count })); },
+    async setWent(trip_id, went) { must(await sb.from("map_trips").upsert({ user_id: await uid(), trip_id, went })); },
     async setName(name) { must(await sb.from("profiles").update({ display_name: name }).eq("user_id", await uid())); },
     async listAllMembers() { return must(await sb.rpc("admin_list_members")) as AdminProfile[]; },
     async setBlocked(user, blocked) { must(await sb.rpc("set_member_blocked", { p_user: user, p_blocked: blocked })); },

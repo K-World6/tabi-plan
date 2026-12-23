@@ -20,7 +20,7 @@ export function useTeamView() {
   return useMemo(() => teamView(s.data, s.team), [s.data, s.team]);
 }
 
-export function HomeHead({ title }: { title: string }) {
+export function HomeHead({ title, mine }: { title: string; mine?: boolean }) {
   const s = useStore(), teams = s.data.teams, on = teams.some((t) => t.id === s.team) ? s.team : "";
   const [hide, setHide] = useState(() => ls.get("open-bar") === "off");
   return (
@@ -31,7 +31,7 @@ export function HomeHead({ title }: { title: string }) {
         <button className="btn main" onClick={() => void openInBrowser()}>ブラウザで開く</button>
         <button className="ibtn" aria-label="この案内を閉じる" onClick={() => { ls.set("open-bar", "off"); setHide(true); }}><Icon n="close" s={17} /></button>
       </div>}
-      {teams.length > 1 && <div className="teams" role="group" aria-label="見るチーム">{[{ id: "", name: "すべて" }, ...teams].map((t) => (
+      {!mine && teams.length > 1 && <div className="teams" role="group" aria-label="見るチーム">{[{ id: "", name: "すべて" }, ...teams].map((t) => (
         <button key={t.id} aria-pressed={t.id === on} onClick={() => pickTeam(t.id)}>{t.name}</button>))}</div>}
     </>
   );

@@ -1,4 +1,4 @@
-import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Team, Trip } from "./types";
+import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Team, Trip, Visit, Went } from "./types";
 
 export const ME = "me";
 const people: Record<string, string> = { me: "はる", mi: "みさき", ke: "けんた", ha: "母", chi: "父", yu: "ゆうと" };
@@ -12,8 +12,8 @@ export function demoBackend(): Backend {
   const teams: Team[] = [{ id: "fam", name: "家族", created_at: "1" }, { id: "fri", name: "友人", created_at: "2" }];
   const join = (team_id: string, ...who: string[]) => who.forEach((user_id, i) => members.push({ team_id, user_id, joined_at: String(i) }));
   join("fam", "me", "mi", "ha", "chi"); join("fri", "me", "ke", "yu");
-  const trip = (id: string, team_id: string, title: string, destination: string, s: string | null, e: string | null) =>
-    void trips.push({ id, team_id, title, destination, start_date: s, end_date: e, note: "", created_by: ME, updated_at: stamp() });
+  const trip = (id: string, team_id: string, title: string, destination: string, s: string | null, e: string | null, by = ME) =>
+    void trips.push({ id, team_id, title, destination, start_date: s, end_date: e, note: "", created_by: by, updated_at: stamp() });
   const item = (t: string, kind: Kind, day: string | null, time: string, title: string, note = "", place = "") => {
     const [a, b] = time.split("-");
     items.push({ id: "i" + ++n, trip_id: t, kind, day, start_time: a || null, end_time: b || null, title, note, place, url: "", done: false,
@@ -65,7 +65,7 @@ export function demoBackend(): Backend {
   item("m", "move", "2026-05-03", "08:10-12:00", "東京 → 福山", "東海道・山陽新幹線");
   for (const d of ["2026-05-03", "2026-05-04"]) item("m", "stay", d, "", "尾道の宿");
   item("m", "move", "2026-05-05", "16:00", "広島 → 東京");
-  trip("n", "fri", "弘前の桜と盛岡", "青森、岩手", "2026-04-18", "2026-04-19");
+  trip("n", "fri", "弘前の桜と盛岡", "青森、岩手", "2026-04-18", "2026-04-19", "ke");
   item("n", "move", "2026-04-18", "07:30", "東京 → 新青森", "東北新幹線");
   item("n", "stay", "2026-04-18", "", "弘前のホテル");
   item("n", "move", "2026-04-19", "17:00", "盛岡 → 東京");
@@ -75,12 +75,15 @@ export function demoBackend(): Backend {
   for (const [i, d] of ["2022-11-19", "2023-11-25", "2024-04-06", "2025-11-22"].entries()) trip("ky" + i, "fam", "京都さんぽ", "京都府", d, d);
   for (const [i, d] of ["2024-02-10", "2025-02-08"].entries()) trip("na" + i, "fri", "白馬でスキー", "長野県", d, d);
 
+  // このアプリを使う前の分(大阪、北海道、福岡、長崎)
+  const visits: Visit[] = [{ pref: 27, count: 12 }, { pref: 1, count: 2 }, { pref: 40, count: 5 }, { pref: 42, count: 1 }], went: Went[] = [];
+
   const list = (t: Table) => ({ trips, trip_items: items, expenses })[t] as Rows[Table][];
   const wait = () => new Promise((r) => setTimeout(r, 120));
   return {
     async loadAll() {
       return structuredClone({ teams, trips, members, profiles: Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, is_admin: user_id === ME })),
-        items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at) });
+        items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at), visits, went });
     },
     async insert(table, row) {
       await wait();
@@ -106,6 +109,8 @@ export function demoBackend(): Backend {
     async renameTeam(id, name) { teams.find((t) => t.id === id)!.name = name; },
     async deleteTeam(id) { teams.splice(teams.findIndex((t) => t.id === id), 1); },
     async removeMember(t, u) { members.splice(members.findIndex((m) => m.team_id === t && m.user_id === u), 1); },
+    async setVisit(pref, count) { await wait(); const v = visits.find((x) => x.pref === pref); if (v) v.count = count; else visits.push({ pref, count }); },
+    async setWent(trip_id, w) { await wait(); const v = went.find((x) => x.trip_id === trip_id); if (v) v.went = w; else went.push({ trip_id, went: w }); },
     async setName(name) { names.me = name; },
     async listAllMembers(): Promise<AdminProfile[]> { return Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, approved: true, blocked: false, is_admin: user_id === ME })); },
     async setBlocked() { await wait(); },

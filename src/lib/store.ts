@@ -30,7 +30,7 @@ export function readCache(): Cache | null {
   try {
     const c = JSON.parse(ls.get("cache") ?? "") as Cache;
     const ok = c.me && (["teams", "trips", "members", "profiles", "items", "expenses"] as const).every((k) => Array.isArray(c.data?.[k]));
-    return ok ? c : null;
+    return ok ? { ...c, data: { ...EMPTY, ...c.data } } : null;
   } catch { return null; }
 }
 let persist = true;
@@ -126,6 +126,32 @@ export async function save<T extends Table>(table: T, base: Rows[T], patch: Part
   throw new Error("保存が重なりました。もう一度お試しください");
 }
 export async function run(f: (b: Backend) => Promise<void>) { await retry(() => f(backend)); writes++; await reload(); }
+
+/** 自分のマップの変更。先に画面へ出し、後から順に送る(続けて押したら最後の値だけ) */
+type Mark = { pref: number; count: number } | { trip_id: string; went: boolean };
+const marks = new Map<string, Mark>();
+let sending = false;
+function show(m: Mark) {
+  const d = state.data;
+  writes++;
+  set({ data: "pref" in m ? { ...d, visits: [...d.visits.filter((v) => v.pref !== m.pref), m] } : { ...d, went: [...d.went.filter((w) => w.trip_id !== m.trip_id), m] } });
+  saveCache();
+}
+export async function mark(m: Mark) {
+  marks.set("pref" in m ? "p" + m.pref : "t" + m.trip_id, m);
+  show(m);
+  if (sending) return;
+  sending = true;
+  try {
+    for (let next; (next = marks.entries().next().value); ) {
+      const [k, x] = next;
+      marks.delete(k);
+      await retry(() => ("pref" in x ? backend.setVisit(x.pref, x.count) : backend.setWent(x.trip_id, x.went)));
+      if (!marks.has(k)) show(x); // 送っている間の読み込みで、前の値に戻っていることがある
+    }
+  } catch (e) { marks.clear(); toast(errText(e)); refresh(); }
+  finally { sending = false; }
+}
 
 export function errText(e: unknown): string {
   if (e instanceof GoneError) return "ほかの人が先に削除しました";

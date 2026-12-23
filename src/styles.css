@@ -16,7 +16,7 @@ b,strong{font-weight:600}
 .sub{color:var(--sub);font-size:12.5px}
 .small{font-size:12.5px}
 
-.app{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--h,100svh);overflow:hidden;background:var(--base)}
+.app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--h,auto);overflow:hidden;overflow:clip;background:var(--base)}
 .scene,.scrim{position:absolute;inset:0;height:100lvh}
 .scene{background:var(--bg) center/cover}
 .scrim{background:var(--scrim)}
@@ -139,6 +139,15 @@ button.cell:disabled{cursor:default}
 .zoom{display:flex;align-items:center;gap:6px;padding-top:4px}
 .zoom .ibtn{border-radius:22px;background:var(--soft)}.zoom .ibtn:disabled{opacity:.4}
 .pad{padding:0 4px}
+.pick{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.pick+.pick{border-top:1px solid var(--line)}
+.pick>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.stepper{display:flex;align-items:center}.stepper b{min-width:50px;text-align:center;font-size:18px}.stepper small{margin-left:2px;font-size:12px;font-weight:500}
+.stepper .ibtn{border-radius:22px;background:var(--soft)}.stepper .ibtn:disabled{opacity:.4}
+.two-way{flex:none;display:flex;padding:3px;border-radius:22px;background:var(--soft)}
+.two-way button{min-height:38px;padding:0 12px;border-radius:19px;font-size:13px}
+.two-way [aria-pressed=true]{background:var(--acc);color:var(--accInk);font-weight:600}
+.todo-n{color:var(--acc)}
 .shot{width:100%;border-radius:10px;-webkit-touch-callout:default}
 
 .group{overflow:hidden;padding:3px 0}
@@ -168,7 +177,7 @@ button.cell:disabled{cursor:default}
 .mini i:nth-child(1){top:9px}.mini i:nth-child(2){top:35px}
 .mini u{position:absolute;right:8px;bottom:8px;width:38px;height:15px;border-radius:8px;background:var(--acc)}
 
-.veil{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;background:rgba(0,0,0,.42);animation:show .16s}
+.veil{position:absolute;inset:0;overflow:hidden;overflow:clip;z-index:5;display:flex;align-items:flex-end;background:rgba(0,0,0,.42);animation:show .16s}
 .sheet{width:100%;max-height:calc(100% - env(safe-area-inset-top) - 10px);display:flex;flex-direction:column;background:var(--base);border-radius:20px 20px 0 0;animation:rise .2s ease-out}
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
 .sheet-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 6px 2px 18px}

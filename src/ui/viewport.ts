@@ -15,7 +15,10 @@ export function bindViewport() {
         if (scrollY > 0 || (vv?.offsetTop ?? 0) > 0) scrollTo(0, 0); // ページごと動かされたら戻す
         root.style.setProperty("--h", seen() + "px");
       } else if (standalone) root.style.setProperty("--h", "100svh"); // 起動直後は高さが正しく取れない
-      else if (innerHeight - seen() < 120) root.style.setProperty("--h", seen() + "px");
+      else { // ふだんはCSSに任せて画面いっぱいに出す。測った値で固定すると、iPhoneでは下が空いて全体が上に寄る
+        root.style.removeProperty("--h");
+        if (innerHeight - seen() < 120 && (scrollY > 0 || (vv?.offsetTop ?? 0) > 0)) scrollTo(0, 0);
+      }
     });
   };
   /** 隠れている時だけ、内側の一覧を最小限動かす */
@@ -26,6 +29,23 @@ export function bindViewport() {
     if (r.bottom > bottom) box.scrollTop += r.bottom - bottom;
     else if (r.top < b.top + 12) box.scrollTop -= b.top + 12 - r.top;
   };
+  // 外枠は動かさない。ブラウザが入力欄を見せようとして動かしたら、すぐ戻す
+  document.addEventListener("scroll", (e) => {
+    const t = e.target;
+    if (t instanceof HTMLElement && t.matches(".app,.page,.veil") && t.scrollTop) t.scrollTop = 0;
+  }, true);
+  // iPhoneは入力欄を押すとページごと上へ動かすので、動かさない指定で先に選ぶ。隠れる時は reveal が一覧だけを動かす
+  if (/iP(hone|ad|od)/.test(navigator.userAgent)) {
+    let y = 0;
+    document.addEventListener("touchstart", (e) => { y = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      const t = e.target;
+      if (!isField(t) || t === document.activeElement || Math.abs(e.changedTouches[0].clientY - y) > 8) return;
+      e.preventDefault();
+      t.focus({ preventScroll: true });
+      if ("setSelectionRange" in t) try { const n = (t as HTMLInputElement).value.length; (t as HTMLInputElement).setSelectionRange(n, n); } catch { /* 数字の欄など */ }
+    }, { passive: false });
+  }
   document.addEventListener("focusin", (e) => {
     if (!isField(e.target)) return;
     const t = e.target;

@@ -51,13 +51,22 @@ export const levelOf = (n: number): Level => (n >= 10 ? "l10" : n >= 4 ? "l4" : 
 /** 出発した旅行は「行った」、日程未定は「検討中」 */
 export const tripState = (t: Trip, now = today()): PrefState => (!t.start_date ? "idea" : t.start_date <= now ? "done" : "plan");
 
+/** 自分のマップに数える旅行か。選んでいなければ、自分が作った旅行だけを数える */
+export const counted = (s: Snapshot, t: Trip, me: string) => s.went.find((w) => w.trip_id === t.id)?.went ?? t.created_by === me;
+/** ほかの人が作った旅行で、数えるかをまだ選んでいないもの */
+export const undecided = (s: Snapshot, me: string) => s.trips.filter((t) => t.created_by !== me && !s.went.some((w) => w.trip_id === t.id));
+/** このアプリを使う前に行った回数(手で入れた分) */
+export const before = (s: Snapshot, pref: number) => s.visits.find((v) => v.pref === pref + 1)?.count ?? 0;
+
 export interface PrefRow { pref: number; state: PrefState; level: Level; count: number; trips: Trip[] }
-export function prefRows(s: Snapshot, now = today()): PrefRow[] {
+export function prefRows(s: Snapshot, me: string, now = today()): PrefRow[] {
   const by = new Map<number, Trip[]>();
-  for (const t of s.trips) for (const p of prefsOf(t, tripItems(s, t.id))) by.set(p, [...(by.get(p) ?? []), t]);
+  for (const t of s.trips) if (counted(s, t, me)) for (const p of prefsOf(t, tripItems(s, t.id))) by.set(p, [...(by.get(p) ?? []), t]);
+  for (const v of s.visits) if (v.count && !by.has(v.pref - 1)) by.set(v.pref - 1, []);
   const rank: PrefState[] = ["done", "plan", "idea"];
   return [...by].map(([pref, trips]) => {
-    const state = rank.find((r) => trips.some((t) => tripState(t, now) === r))!, count = trips.filter((t) => tripState(t, now) === "done").length;
+    const count = before(s, pref) + trips.filter((t) => tripState(t, now) === "done").length;
+    const state = count ? "done" : rank.find((r) => trips.some((t) => tripState(t, now) === r))!;
     return { pref, state, count, level: state === "done" ? levelOf(count) : state, trips: trips.sort((a, b) => (b.start_date ?? "9999").localeCompare(a.start_date ?? "9999")) };
   }).sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state) || b.count - a.count || a.pref - b.pref);
 }

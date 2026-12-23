@@ -13,7 +13,7 @@ export function Sheet({ title, onClose, children, foot, dirty }: {
   closeRef.current = close;
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true }); // 出てくる途中の面を見せようと、画面ごと上へ動かされるのを防ぐ
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab" || !ref.current) return;
