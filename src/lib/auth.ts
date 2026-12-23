@@ -141,6 +141,15 @@ async function share(text: string): Promise<"sent" | "opened" | "cancelled"> {
   return "opened";
 }
 
+/** LINEの中から、Safariなどのブラウザで同じページを開く */
+export async function openInBrowser() {
+  const url = location.origin + location.pathname;
+  try {
+    const liff = await loadLiff();
+    liff.openWindow({ url, external: true });
+  } catch { location.href = url + "?openExternalBrowser=1"; } // LINEが用意している、外のブラウザで開く指定
+}
+
 export function start() {
   keepInvite();
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, {

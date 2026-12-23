@@ -5,6 +5,7 @@ import { CATEGORY, KIND, dayItems, inRange, itineraryText, memberNames, moveSort
 import { api, errText, insert, run as call, save, toast, useStore } from "../lib/store";
 import type { Category, Expense, Item, Trip } from "../lib/types";
 import { ExpenseForm, ItemForm, newId, TripForm } from "../ui/forms";
+import { homeHref } from "../ui/home";
 import { Icon } from "../ui/icon";
 import { DangerButton, ErrorLine, Sheet, useBusy } from "../ui/sheet";
 
@@ -22,11 +23,11 @@ export async function copyText(t: string): Promise<boolean> {
   return ok;
 }
 
-export function TripScreen({ id, tab }: { id: string; tab: Tab }) {
+export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string | null }) {
   const s = useStore();
   const [open, setOpen] = useState<Open>(null);
   const trip = s.data.trips.find((t) => t.id === id);
-  if (!trip) return <main className="gate"><p>{s.loaded ? "この旅行は見つかりません。削除されたか、メンバーから外れています。" : "読み込んでいます"}</p><a className="btn main" href="#/">一覧へ戻る</a></main>;
+  if (!trip) return <main className="gate"><p>{s.loaded ? "この旅行は見つかりません。削除されたか、メンバーから外れています。" : "読み込んでいます"}</p><a className="btn main" href={homeHref()}>一覧へ戻る</a></main>;
   const items = tripItems(s.data, id), owner = myRole(s.data.members, id, s.me) === "owner";
   const close = () => setOpen(null);
   const edit = (item: Item) => setOpen({ k: "item", item, day: item.day });
@@ -35,14 +36,14 @@ export function TripScreen({ id, tab }: { id: string; tab: Tab }) {
   return (
     <>
       <header className="top trip-head">
-        <a className="ibtn" href="#/" aria-label="旅行の一覧へ戻る"><Icon n="back" s={24} /></a>
+        <a className="ibtn" href={homeHref()} aria-label="戻る"><Icon n="back" s={24} /></a>
         <button className="title" onClick={() => setOpen({ k: "trip" })} aria-label={`${trip.title} を編集`}>
           <span className="line"><span className="brush clip" role="heading" aria-level={1}>{trip.title}</span><Icon n="edit" s={15} /></span>
           <span className="small clip">{memberNames(s.data, id, s.me).join("・")}</span>
         </button>
         <button className="btn glass" onClick={() => setOpen({ k: "people" })}><Icon n={owner ? "invite" : "user"} s={19} />{owner ? "招待" : "メンバー"}</button>
       </header>
-      {tab === "plan" && <Plan trip={trip} items={items} edit={edit} add={(day) => setOpen({ k: "item", item: null, day })} dates={() => setOpen({ k: "trip" })} me={s.me} />}
+      {tab === "plan" && <Plan trip={trip} items={items} edit={edit} add={(day) => setOpen({ k: "item", item: null, day })} dates={() => setOpen({ k: "trip" })} me={s.me} first={day} />}
       {tab === "wish" && <main className="scroll" data-scroll>
         {wishes(items).map((i) => <Row key={i.id} i={i} onClick={() => edit(i)} />)}
         {!wishes(items).length && <p className="empty">日付を決めていない、行ってみたい場所を入れておけます。</p>}
@@ -59,7 +60,7 @@ export function TripScreen({ id, tab }: { id: string; tab: Tab }) {
   );
 }
 
-function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?: (d: -1 | 1) => void }) {
+export function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?: (d: -1 | 1) => void }) {
   const note = i.note.split("\n")[0] || (i.title ? i.place : "");
   const inner = <>
     {i.day && <span className="time">{i.start_time ? <b>{i.start_time.replace(/^0/, "")}</b> : i.kind === "stay" ? <b>泊</b> : null}{i.end_time && <small>{i.end_time.replace(/^0/, "")}</small>}</span>}
@@ -71,9 +72,9 @@ function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?: (d: -1
   return <div className="item glass">{inner}<button className="ibtn" aria-label={`${i.title}を上へ`} onClick={() => move(-1)}><Icon n="up" /></button><button className="ibtn" aria-label={`${i.title}を下へ`} onClick={() => move(1)}><Icon n="down" /></button></div>;
 }
 
-function Plan({ trip, items, edit, add, dates, me }: { trip: Trip; items: Item[]; edit: (i: Item) => void; add: (day: string | null) => void; dates: () => void; me: string }) {
+function Plan({ trip, items, edit, add, dates, me, first }: { trip: Trip; items: Item[]; edit: (i: Item) => void; add: (day: string | null) => void; dates: () => void; me: string; first: string | null }) {
   const s = useStore(), days = tripDays(trip, items), now = today();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState(first);
   const [sorting, setSorting] = useState(false);
   const b = useBusy(), tabs = useRef<HTMLDivElement>(null);
   const day = picked && days.includes(picked) ? picked : days.includes(now) ? now : days[0]; // 旅行中は今日を開く

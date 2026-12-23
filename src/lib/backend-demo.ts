@@ -60,6 +60,15 @@ export function demoBackend(): Backend {
   item("b", "move", "2026-10-12", "15:00", "箱根湯本 → 新宿");
   cost("b", "stay", "宿 2泊", 94300, "chi", "2026-10-12");
 
+  trip("m", "尾道と宮島", "広島県", "2026-05-03", "2026-05-05", ["mi", "me"]);
+  item("m", "move", "2026-05-03", "08:10-12:00", "東京 → 福山", "東海道・山陽新幹線");
+  for (const d of ["2026-05-03", "2026-05-04"]) item("m", "stay", d, "", "尾道の宿");
+  item("m", "move", "2026-05-05", "16:00", "広島 → 東京");
+  trip("n", "弘前の桜と盛岡", "青森、岩手", "2026-04-18", "2026-04-19", ["ke", "me"]);
+  item("n", "move", "2026-04-18", "07:30", "東京 → 新青森", "東北新幹線");
+  item("n", "stay", "2026-04-18", "", "弘前のホテル");
+  item("n", "move", "2026-04-19", "17:00", "盛岡 → 東京");
+
   const list = (t: Table) => ({ trips, trip_items: items, expenses })[t] as Rows[Table][];
   const wait = () => new Promise((r) => setTimeout(r, 120));
   return {

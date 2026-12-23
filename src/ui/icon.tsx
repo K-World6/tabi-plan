@@ -7,6 +7,7 @@ const P = {
   meal: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-2.500 0-3-2-3-4.500S15.500 3 17 3z"></path>',
   back: '<path d="M15 5l-7 7 7 7"></path>',
   plus: '<path d="M12 5v14M5 12h14"></path>',
+  minus: '<path d="M5 12h14"></path>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>',
   user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.500-6.500 8-6.500s8 2.500 8 6.500"></path>',
   invite: '<circle cx="9" cy="8" r="3.500"></circle><path d="M2.500 20c0-3.500 2.800-5.500 6.500-5.500s6.500 2 6.500 5.500M19 8v6M16 11h6"></path>',

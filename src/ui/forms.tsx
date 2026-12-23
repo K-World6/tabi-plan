@@ -2,6 +2,8 @@ import { useState } from "react";
 import { addDays, isUrl, md, range, today, wd } from "../lib/dates";
 import { CATEGORY, KIND, dayItems, inRange, nameOf, sortFor, tripDays, tripItems, yen } from "../lib/logic";
 import { ConflictError, get, insert, run as call, save, toast } from "../lib/store";
+import { PREFS } from "../lib/japan";
+import { prefsOf } from "../lib/prefs";
 import type { Category, Expense, Item, Kind, Rows, Table, Trip } from "../lib/types";
 import { Icon } from "./icon";
 import { Chips, DangerButton, ErrorLine, Field, Sheet, useBusy } from "./sheet";
@@ -73,6 +75,7 @@ export function TripForm({ trip, owner, close, created }: { trip: Trip | null; o
   const up = (p: Partial<typeof v>) => setV({ ...v, ...p });
   const items = trip ? tripItems(get().data, trip.id).filter((i) => i.day && i.kind !== "todo") : [];
   const moved = trip?.start_date && v.start_date && v.start_date !== trip.start_date && items.length > 0;
+  const prefs = prefsOf(v, trip ? tripItems(get().data, trip.id) : []);
   const submit = () => {
     const title = v.title.trim();
     if (!title) return s.setError("旅行の名前を入れてください");
@@ -101,7 +104,8 @@ export function TripForm({ trip, owner, close, created }: { trip: Trip | null; o
       <Sheet title={trip ? "旅行の編集" : "旅行を作る"} onClose={close} dirty={Object.keys(diff(first, v)).length > 0} foot={!s.clashing && <SaveBtn b={s} text={trip ? "保存" : "作る"} />}>
         {s.view}
         <Field label="旅行の名前"><input value={v.title} maxLength={80} placeholder="春の京都" onChange={(e) => up({ title: e.target.value })} /></Field>
-        <Field label="行き先"><input value={v.destination} maxLength={80} onChange={(e) => up({ destination: e.target.value })} /></Field>
+        <div className="field"><Field label="行き先"><input value={v.destination} maxLength={80} placeholder="京都、奈良" onChange={(e) => up({ destination: e.target.value })} /></Field>
+          {(v.destination || v.title) && <p className="hint">{prefs.length ? `マップで色がつく所: ${prefs.map((p) => PREFS[p]).join("、")}` : "都道府県を入れると、マップに色がつきます"}</p>}</div>
         <div className="two">
           <Field label="開始日"><input type="date" value={v.start_date ?? ""} onChange={(e) => {
             const d = e.target.value || null;

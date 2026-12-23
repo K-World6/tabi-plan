@@ -101,6 +101,21 @@ try {
   await b.click("text=星降る夜"); await b.reload(); await b.waitForSelector("[aria-checked=true]:has-text('星降る夜')"); ok("選んだテーマが残る");
   await b.click("text=アカウントを削除"); await b.click(".danger"); await b.waitForSelector("text=アカウントを削除しました"); assert.equal(sql("select count(*) from auth.users where email='Beni@x'"), "0"); assert.equal(await b.evaluate(() => localStorage.getItem("tabi-plan-cache")), null); ok("アカウントを削除できる");
   await a.click(".title"); await a.click("text=旅行を削除"); await a.click(".danger"); await a.waitForSelector("text=まだ旅行がありません"); ok("作成者は旅行を削除できる");
+  // ── カレンダー、マップ、ブラウザで開く案内 ──
+  const L = await user("Lin"), l = L.p;
+  await L.c.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) Safari Line/15.0" }));
+  await l.goto(URL0); await l.waitForSelector("text=招待制です"); sql("update profiles set approved=true where display_name='Lin'"); await l.reload();
+  await l.click("text=最初の旅行を作る"); await field(l, "旅行の名前").fill("冬の旅"); await field(l, "行き先").fill("石川、福井"); await l.waitForSelector("text=マップで色がつく所: 石川、福井");
+  await field(l, "開始日").fill("2027-01-09"); await field(l, "終了日").fill("2027-01-11"); await submit(l); await l.click("[aria-label=戻る]");
+  await l.click(".openbar .btn"); await l.waitForFunction(() => localStorage.getItem("fake-opened")); assert.equal(await l.evaluate(() => localStorage.getItem("fake-opened")), "true " + URL0); ok("LINEの中から、外のブラウザで開ける");
+  await l.click("[aria-label=この案内を閉じる]"); await l.reload(); await l.waitForSelector(".trip"); assert.equal(await l.locator(".openbar").count(), 0); await l.goto(URL0 + "#/me"); await l.waitForSelector("text=ホーム画面に追加できます"); await l.click("[aria-label=戻る]"); ok("案内を閉じても、マイページから開ける");
+  await l.click(".nav >> text=カレンダー"); await l.waitForSelector(".band >> text=冬の旅"); await l.click("[data-ym='2027-01'] [aria-label='1/10 日']"); await l.click("text=この日の行程を開く"); assert.match(await l.textContent(".days [aria-pressed=true]"), /1\/10/); await l.click("[aria-label=戻る]"); await l.waitForSelector(".month"); ok("カレンダーの日から、その日の行程が開き、カレンダーへ戻る");
+  await l.click(".nav >> text=マップ"); await l.waitForSelector(".prefname >> text=福井"); assert.equal(await l.locator(".prefname").count(), 2);
+  const cdp = await L.c.newCDPSession(l), mb = await l.locator("svg[role=img]").boundingBox(), cx = mb.x + mb.width / 2, cy = mb.y + mb.height / 2;
+  const touch = (type, d) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: d === null ? [] : [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }] });
+  await touch("touchStart", 30); for (const d of [40, 55, 70, 90]) await touch("touchMove", d); await touch("touchEnd", null);
+  assert(+(await l.getAttribute("svg[role=img] g", "transform")).match(/scale\((.+)\)/)[1] > 2); assert.equal(await l.locator(".sheet").count(), 0); ok("地図を2本の指で拡大でき、県は開かない");
+  assert.equal(await a.locator(".openbar").count(), 0); ok("ブラウザでは案内を出さない");
   assert.deepEqual(errors, []); ok("画面のエラーなし");
 } catch (e) {
   console.log("NG 「" + step + "」の次:", e.message.split("\n").slice(0, 12).join("\n"));

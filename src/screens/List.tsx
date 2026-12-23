@@ -5,6 +5,7 @@ import { countdown, lengthLabel, memberNames, splitTrips, tripExpenses, tripItem
 import { useStore } from "../lib/store";
 import type { Trip } from "../lib/types";
 import { TripForm } from "../ui/forms";
+import { HomeHead, HomeNav } from "../ui/home";
 import { Icon } from "../ui/icon";
 
 export function ListScreen() {
@@ -29,13 +30,14 @@ export function ListScreen() {
   };
   return (
     <>
-      <header className="top"><h1 className="brush big">{APP_NAME}</h1><a className="ibtn glass" href="#/me" aria-label="マイページ"><Icon n="user" s={21} /></a></header>
+      <HomeHead title={APP_NAME} />
       <main className="scroll fabpad" data-scroll>
         {up.length > 0 && <h2 className="sec">これから</h2>}{up.map(card)}
         {past.length > 0 && <h2 className="sec">過去</h2>}{past.map(card)}
         {!s.data.trips.length && <div className="empty"><p>まだ旅行がありません。</p><button className="btn main" onClick={() => setAdding(true)}>最初の旅行を作る</button></div>}
       </main>
       {s.data.trips.length > 0 && <button className="btn main fab" onClick={() => setAdding(true)}><Icon n="plus" />旅行を作る</button>}
+      <HomeNav tab="list" />
       {adding && <TripForm trip={null} owner close={() => setAdding(false)} created={(id) => { location.hash = `#/trip/${id}`; }} />}
     </>
   );

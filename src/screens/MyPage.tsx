@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { openInBrowser } from "#entry";
 import { CONTACT_URL, OPERATOR } from "../config";
 import { api, run as call, set, toast, useStore } from "../lib/store";
 import type { AdminProfile } from "../lib/types";
 import { chooseTheme, themeId, THEMES, themeVars } from "../themes";
 import { Icon } from "../ui/icon";
+import { homeHref, inLine } from "../ui/home";
 import { DangerButton, ErrorLine, Field, Sheet, useBusy } from "../ui/sheet";
 import { Privacy, Terms } from "./Legal";
 
@@ -16,7 +18,7 @@ export function MyPage() {
   const Line = ({ text, value, on }: { text: string; value?: string; on: () => void }) => <button className="line-btn" onClick={on}><span>{text}</span><span className="sub">{value}<Icon n="fwd" s={17} /></span></button>;
   return (
     <>
-      <header className="top trip-head"><a className="ibtn" href="#/" aria-label="旅行の一覧へ戻る"><Icon n="back" s={24} /></a><h1 className="brush">マイページ</h1></header>
+      <header className="top trip-head"><a className="ibtn" href={homeHref()} aria-label="戻る"><Icon n="back" s={24} /></a><h1 className="brush">マイページ</h1></header>
       <main className="scroll" data-scroll>
         <div className="glass group"><Line text="表示名" value={s.myName} on={() => { setName(s.myName); setOpen("name"); }} /></div>
         <h2 className="sec">テーマ</h2>
@@ -26,7 +28,7 @@ export function MyPage() {
           </button>))}</div>
         {s.admin && <><h2 className="sec">管理</h2><div className="glass group"><Line text="利用者の一覧" on={() => { setOpen("admin"); void load(); }} /></div></>}
         <h2 className="sec">このアプリについて</h2>
-        <div className="glass group"><Line text="利用規約" on={() => setOpen("terms")} /><Line text="プライバシーポリシー" on={() => setOpen("privacy")} />
+        <div className="glass group">{inLine() && <Line text="ブラウザで開く" value="ホーム画面に追加できます" on={() => void openInBrowser()} />}<Line text="利用規約" on={() => setOpen("terms")} /><Line text="プライバシーポリシー" on={() => setOpen("privacy")} />
           {CONTACT_URL && <a className="line-btn" href={CONTACT_URL} target="_blank" rel="noreferrer"><span>お問い合わせ</span><Icon n="fwd" s={17} /></a>}</div>
         <ErrorLine text={open ? "" : b.error} />
         <DangerButton label="アカウントを削除" yes="削除する" busy={b.busy} ask="名前と「自分だけ」の費用が消えます。自分が作った旅行は、ほかのメンバーがいれば引き継がれ、いなければ消えます。元に戻せません。"

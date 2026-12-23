@@ -13,4 +13,5 @@ export default {
   },
   logout() { localStorage.removeItem("fake-line"); },
   isApiAvailable: () => false,
+  openWindow({ url, external }: { url: string; external: boolean }) { localStorage.setItem("fake-opened", `${external} ${url}`); },
 };

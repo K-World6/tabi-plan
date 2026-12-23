@@ -2,16 +2,21 @@ import { useEffect, useState } from "react";
 import { boot, DEMO } from "#entry";
 import { APP_NAME } from "./config";
 import { useStore } from "./lib/store";
+import { CalendarScreen } from "./screens/Calendar";
 import { ListScreen } from "./screens/List";
+import { MapScreen } from "./screens/Map";
 import { MyPage } from "./screens/MyPage";
 import { TripScreen, type Tab } from "./screens/Trip";
+import { setHome, type HomeTab } from "./ui/home";
 
-type Route = { name: "list" } | { name: "me" } | { name: "trip"; id: string; tab: Tab };
+type Route = { name: HomeTab } | { name: "me" } | { name: "trip"; id: string; tab: Tab; day: string | null };
 function parse(): Route {
-  const [, a, id, tab] = location.hash.split("/");
+  const [, a, id, tab, day] = location.hash.split("/");
   if (location.hash.startsWith("#/me")) return { name: "me" };
-  if (a === "trip" && id) return { name: "trip", id, tab: (["plan", "wish", "todo", "cost"].includes(tab) ? tab : "plan") as Tab };
-  return { name: "list" };
+  if (a === "trip" && id) return { name: "trip", id, tab: (["plan", "wish", "todo", "cost"].includes(tab) ? tab : "plan") as Tab, day: /^\d{4}-\d\d-\d\d$/.test(day ?? "") ? day : null };
+  const home: HomeTab = a === "cal" || a === "map" ? a : "list";
+  setHome(home);
+  return { name: home };
 }
 export function App() {
   const s = useStore();
@@ -27,7 +32,7 @@ export function App() {
       {s.phase === "ready" ? (
         <div className="page">
           {s.offline && <p className="offline" role="status">オフラインです。最後に読み込んだ内容を表示しています</p>}
-          {r.name === "me" ? <MyPage /> : r.name === "trip" ? <TripScreen key={r.id} id={r.id} tab={r.tab} /> : <ListScreen />}
+          {r.name === "me" ? <MyPage /> : r.name === "trip" ? <TripScreen key={r.id} id={r.id} tab={r.tab} day={r.day} /> : r.name === "cal" ? <CalendarScreen /> : r.name === "map" ? <MapScreen /> : <ListScreen />}
         </div>
       ) : (
         <main className="gate">
