@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
 import { months, onDay } from "../../src/lib/calendar";
 import { PREFS, SHAPES } from "../../src/lib/japan";
-import { prefRows, prefsIn, prefsOf } from "../../src/lib/prefs";
+import { teamView } from "../../src/lib/logic";
+import { levelOf, prefRows, prefsIn, prefsOf } from "../../src/lib/prefs";
 import { EMPTY, type Item, type Snapshot, type Trip } from "../../src/lib/types";
 
 const names = (s: string) => prefsIn(s).map((i) => PREFS[i]);
-const trip = (id: string, title: string, destination: string, a: string | null, b: string | null): Trip => ({ id, title, destination, start_date: a, end_date: b, note: "", updated_at: "" });
+const trip = (id: string, title: string, destination: string, a: string | null, b: string | null): Trip => ({ id, team_id: "t", title, destination, start_date: a, end_date: b, note: "", created_by: null, updated_at: "" });
 const item = (trip_id: string, kind: Item["kind"], day: string | null, place = ""): Item => ({ id: trip_id + kind + day, trip_id, kind, day, place, title: "", url: "", note: "", start_time: null, end_time: null, done: false, sort: 0, updated_by: null, updated_at: "", deleted_at: null });
 const snap = (trips: Trip[], items: Item[] = []): Snapshot => ({ ...EMPTY, trips, items });
 
@@ -27,6 +28,16 @@ it("予定の場所は正式な名前だけを読み、移動は数えない", (
 it("同じ県に行った旅行と予定があれば、行ったを優先する", () => {
   const r = prefRows(snap([trip("a", "", "石川", "2026-01-01", "2026-01-02"), trip("b", "", "石川", "2027-01-01", null), trip("c", "", "福井", null, null)]), "2026-12-23");
   expect(r.map((x) => [PREFS[x.pref], x.state, x.trips.length])).toEqual([["石川", "done", 2], ["福井", "idea", 1]]);
+});
+it("行った回数で段階を分け、これからの旅行は数えない", () => {
+  expect([1, 2, 3, 4, 9, 10, 25].map(levelOf)).toEqual(["l1", "l2", "l2", "l4", "l4", "l10", "l10"]);
+  const past = ["2024-01-01", "2025-01-01", "2026-01-01"].map((d, i) => trip("p" + i, "", "石川", d, d));
+  expect(prefRows(snap([...past, trip("n", "", "石川", "2027-01-01", null)]), "2026-12-23")[0]).toMatchObject({ count: 3, level: "l2", state: "done" });
+});
+it("選んだチームの旅行と予定だけにする", () => {
+  const s = { ...snap([trip("a", "", "", null, null), { ...trip("b", "", "", null, null), team_id: "u" }], [item("a", "spot", null), item("b", "spot", null)]), teams: [{ id: "t", name: "家族", created_at: "" }, { id: "u", name: "友人", created_at: "" }] };
+  expect(teamView(s, "u").trips.map((t) => t.id)).toEqual(["b"]); expect(teamView(s, "u").items.length).toBe(1);
+  expect(teamView(s, "").trips.length).toBe(2); expect(teamView(s, "消えたチーム").trips.length).toBe(2);
 });
 it("カレンダーは今月と旅行のある月だけを出し、週と月をまたぐ帯を切る", () => {
   const s = snap([trip("a", "年越し", "", "2026-12-30", "2027-01-03"), trip("b", "別", "", "2027-01-03", "2027-01-04")], [item("a", "stay", "2026-12-30"), item("a", "todo", "2026-12-05")]);

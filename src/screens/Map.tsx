@@ -2,13 +2,13 @@ import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { APP_NAME } from "../config";
 import { today } from "../lib/dates";
 import { INSET, MAP_H, MAP_W, PREFS, SHAPES } from "../lib/japan";
-import { PREF_STATE, prefRows, tripState, type PrefRow, type PrefState } from "../lib/prefs";
-import { useStore } from "../lib/store";
-import { HomeHead, HomeNav } from "../ui/home";
+import { LEVEL, PREF_STATE, prefRows, tripState, type Level, type PrefRow } from "../lib/prefs";
+import { HomeHead, HomeNav, useTeamView } from "../ui/home";
 import { Icon } from "../ui/icon";
 import { ErrorLine, Sheet, useBusy } from "../ui/sheet";
 
-const COLOR: Record<PrefState, string> = { done: "#2f9e6a", plan: "#3f8fd0", idea: "#d09a3a" };
+const COLOR: Record<Level, string> = { l1: "#93d6ab", l2: "#36ab70", l4: "#108463", l10: "#e0486a", plan: "#3f8fd0", idea: "#d9a441" };
+const LEVELS = Object.keys(LEVEL) as Level[];
 const MAX = 6;
 interface View { k: number; x: number; y: number }
 const clamp = (v: View): View => {
@@ -23,11 +23,11 @@ const zoomAt = (v: View, k: number, cx: number, cy: number): View => {
 const year = (d: string) => `${+d.slice(0, 4)}年${+d.slice(5, 7)}月`;
 
 export function MapScreen() {
-  const s = useStore(), b = useBusy(), now = today();
-  const rows = useMemo(() => prefRows(s.data, now), [s.data, now]);
+  const data = useTeamView(), b = useBusy(), now = today();
+  const rows = useMemo(() => prefRows(data, now), [data, now]);
   const [v, setV] = useState<View>({ k: 1, x: 0, y: 0 }), [open, setOpen] = useState<number | null>(null), [img, setImg] = useState("");
   const svg = useRef<SVGSVGElement>(null), pts = useRef(new Map<number, { x: number; y: number }>()), moved = useRef(false);
-  const state = new Map(rows.map((r) => [r.pref, r.state])), done = rows.filter((r) => r.state === "done").length;
+  const state = new Map(rows.map((r) => [r.pref, r.level])), done = rows.filter((r) => r.state === "done").length;
 
   // 指1本で移動(拡大中だけ)、2本で拡大
   const at = (e: PointerEvent) => { const r = svg.current!.getBoundingClientRect(), u = MAP_W / r.width; return { x: (e.clientX - r.left) * u, y: (e.clientY - r.top) * u }; };
@@ -53,7 +53,8 @@ export function MapScreen() {
       <main className="scroll" data-scroll>
         <section className="glass mapbox">
           <div className="legend"><strong>行った <b>{done}</b><small> / 47</small></strong>
-            {(["done", "plan", "idea"] as const).map((k) => <span key={k}><i style={{ background: COLOR[k] }} />{PREF_STATE[k]}</span>)}</div>
+            </div>
+          <div className="legend">{LEVELS.map((k) => <span key={k}><i style={{ background: COLOR[k] }} />{LEVEL[k]}</span>)}</div>
           <svg ref={svg} viewBox={`0 0 ${MAP_W} ${MAP_H}`} role="img" aria-label={`日本地図。行った都道府県は${done}`} style={{ touchAction: v.k > 1 ? "none" : "pan-y" }}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
             onClick={(e) => { const c = (e.target as SVGElement).dataset?.c; if (c && !moved.current) setOpen(+c); }}>
@@ -72,7 +73,7 @@ export function MapScreen() {
         </section>
         <ErrorLine text={b.error} />
         {rows.length > 0 ? <div className="glass group">{rows.map((r) => (
-          <button key={r.pref} className="line-btn" onClick={() => setOpen(r.pref)}><span className="prefname"><i style={{ background: COLOR[r.state] }} />{PREFS[r.pref]}</span><span className="sub">{PREF_STATE[r.state]}　{r.trips.length}件<Icon n="fwd" s={17} /></span></button>))}</div>
+          <button key={r.pref} className="line-btn" onClick={() => setOpen(r.pref)}><span className="prefname"><i style={{ background: COLOR[r.level] }} />{PREFS[r.pref]}</span><span className="sub">{r.count ? `${r.count}回 行った` : PREF_STATE[r.state]}<Icon n="fwd" s={17} /></span></button>))}</div>
           : <p className="empty">旅行の「行き先」に都道府県や地名を入れると、地図に色がつきます。</p>}
         {rows.length > 0 && <p className="hint pad">旅行の「行き先」と名前から、都道府県を読み取っています。違う時は「行き先」を直してください。</p>}
       </main>
@@ -102,7 +103,7 @@ function ShareImage({ src }: { src: string }) {
 /** 今のテーマの色で、地図を1枚の画像にする */
 async function picture(rows: PrefRow[], done: number): Promise<string> {
   const css = getComputedStyle(document.documentElement), c = (n: string) => css.getPropertyValue("--" + n).trim();
-  const state = new Map(rows.map((r) => [r.pref, r.state])), W = 1200, PAD = 60, TOP = 210, mw = W - PAD * 2, mh = Math.round((mw * MAP_H) / MAP_W), H = TOP + mh + 110;
+  const state = new Map(rows.map((r) => [r.pref, r.level])), W = 1200, PAD = 60, TOP = 210, mw = W - PAD * 2, mh = Math.round((mw * MAP_H) / MAP_W), H = TOP + mh + 110;
   const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="${mw}" height="${mh}" viewBox="0 0 ${MAP_W} ${MAP_H}"><path d="${INSET}" fill="none" stroke="${c("sub")}" stroke-opacity=".5" stroke-width="4"/>${SHAPES.map((d, i) => `<path d="${d}" stroke="${c("base")}" stroke-width="5" fill="${state.has(i) ? COLOR[state.get(i)!] : c("sub")}"${state.has(i) ? "" : ' fill-opacity=".34"'}/>`).join("")}</svg>`;
   const im = new Image();
   await new Promise((ok, ng) => { im.onload = ok; im.onerror = () => ng(new Error("画像を作れませんでした")); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml); });
@@ -115,12 +116,12 @@ async function picture(rows: PrefRow[], done: number): Promise<string> {
   g.font = '70px "Yuji Syuku",serif'; g.fillText(APP_NAME, PAD, 125);
   g.font = "600 44px sans-serif"; g.textAlign = "right"; g.fillText(`行った都道府県 ${done} / 47`, W - PAD, 122);
   g.drawImage(im, PAD, TOP - 20, mw, mh);
-  g.textAlign = "left"; g.font = "34px sans-serif";
+  g.textAlign = "left"; g.font = "32px sans-serif";
   let x = PAD;
-  for (const k of ["done", "plan", "idea"] as const) {
+  for (const k of LEVELS) {
     g.fillStyle = COLOR[k]; g.fillRect(x, H - 82, 32, 32);
-    g.fillStyle = c("ink"); g.fillText(PREF_STATE[k], x + 44, H - 54);
-    x += 84 + g.measureText(PREF_STATE[k]).width;
+    g.fillStyle = c("ink"); g.fillText(LEVEL[k], x + 44, H - 54);
+    x += 72 + g.measureText(LEVEL[k]).width;
   }
   return cv.toDataURL("image/png");
 }

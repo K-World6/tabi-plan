@@ -30,7 +30,7 @@ try {
   const A = await user("Aki"), a = A.p;
   await a.goto(URL0); await a.waitForSelector("text=招待制です"); ok("招待のない人は入れない");
   sql("update profiles set approved=true,is_admin=true where display_name='Aki'");
-  await a.reload(); await a.waitForSelector("text=最初の旅行を作る"); ok("管理者にすると入れる");
+  await a.reload(); await a.click("text=チームを作る"); await field(a, "チームの名前").fill("家族"); await submit(a); await a.waitForSelector("text=最初の旅行を作る"); ok("管理者にすると入れて、チームを作れる");
   assert(!new URL(a.url()).search); assert.equal(await a.evaluate(() => localStorage.getItem("fake-logins")), "1"); ok("ログイン後のURLが片づき、ログインは1回だけ");
   await a.click("text=最初の旅行を作る"); await field(a, "旅行の名前").fill("金沢"); await field(a, "開始日").fill("2027-01-09"); await field(a, "終了日").fill("2027-01-11");
   await submit(a); await a.waitForSelector(".days button >> nth=2"); ok("旅行を作れる");
@@ -41,15 +41,15 @@ try {
   assert.deepEqual(await names(a), ["東京 → 金沢", "兼六園", "駅前の宿"]); ok("時刻順に並び、宿は最後に来る");
   await a.click(".days button >> nth=1"); assert.deepEqual(await names(a), ["駅前の宿"]); await a.click(".days button >> nth=0"); ok("2泊分がまとめて入る");
   await a.click("[aria-label=並べ替え]"); await a.click("[aria-label='兼六園を上へ']"); await a.waitForFunction(() => document.querySelector(".item strong").textContent === "兼六園"); await a.click("text=並べ替えを終える"); ok("並べ替えられる");
-  sql("insert into trips(title) values('別の人の旅行')");
+  sql("with t as (insert into teams(name) values('別チーム') returning id) insert into trips(title,team_id) select '別の人の旅行', id from t");
   await a.click(".btn.glass:has-text('招待')"); await a.click("text=招待リンクを作る"); const link = await a.textContent(".url"); await a.click("[aria-label=閉じる]");
   const q = "?invite=" + link.split("invite=")[1];
 
   const B = await user("Beni"), b = B.p;
-  await b.goto(URL0 + "?liff.state=" + encodeURIComponent(q)); await b.waitForSelector(".days"); assert.equal(await b.textContent(".title .brush"), "金沢"); ok("招待リンクからログインして、その旅行が開く");
+  await b.goto(URL0 + "?liff.state=" + encodeURIComponent(q)); await b.waitForSelector("text=チーム「家族」に参加しました"); await b.waitForSelector(".trip"); assert.equal(await b.locator(".teams").count(), 0); ok("招待リンクからログインして、チームの旅行が見える");
   const C = await user("Chika"), c = C.p;
   await c.goto(URL0 + q); await c.waitForSelector("text=招待制です"); ok("使用済みの招待では入れない");
-  await b.goto(URL0 + "#/"); await b.waitForSelector(".trip"); assert.equal(await b.locator(".trip").count(), 1); ok("招待された旅行だけが見える");
+  await b.goto(URL0 + "#/"); await b.waitForSelector(".trip"); assert.equal(await b.locator(".trip").count(), 1); ok("自分のチームの旅行だけが見える");
   await b.click(".trip");
 
   // ── 同時編集 ──
@@ -100,11 +100,18 @@ try {
   await b.goto(URL0 + "#/me"); await b.click("text=表示名"); await field(b, "ほかの").fill("べに"); await submit(b); assert.equal(sql("select count(*) from profiles where display_name='べに'"), "1"); ok("表示名を変えられる");
   await b.click("text=星降る夜"); await b.reload(); await b.waitForSelector("[aria-checked=true]:has-text('星降る夜')"); ok("選んだテーマが残る");
   await b.click("text=アカウントを削除"); await b.click(".danger"); await b.waitForSelector("text=アカウントを削除しました"); assert.equal(sql("select count(*) from auth.users where email='Beni@x'"), "0"); assert.equal(await b.evaluate(() => localStorage.getItem("tabi-plan-cache")), null); ok("アカウントを削除できる");
-  await a.click(".title"); await a.click("text=旅行を削除"); await a.click(".danger"); await a.waitForSelector("text=まだ旅行がありません"); ok("作成者は旅行を削除できる");
+  await a.click(".title"); await a.click("text=旅行を削除"); await a.click(".danger"); await a.waitForSelector("text=別の人の旅行"); ok("作成者は旅行を削除できる");
+  // ── チームの使い分け ──
+  await a.waitForSelector(".tag:has-text('別チーム')"); await a.click(".teams >> text=家族"); await a.waitForSelector("text=まだ旅行がありません"); await a.click("text=最初の旅行を作る"); assert.equal(await a.textContent(".chip[aria-pressed=true]"), "家族");
+  await field(a, "旅行の名前").fill("家族の旅"); await submit(a); await a.click("[aria-label=戻る]"); await a.waitForSelector(".trip"); assert.equal(await a.locator(".trip").count(), 1); await a.click(".teams >> text=すべて"); assert.equal(await a.locator(".trip").count(), 2); ok("管理者は後からできたチームも見え、チームで絞り込める");
+  await a.click(".fab"); await field(a, "旅行の名前").fill("どこか"); await a.click(".sheet-foot button"); await a.waitForSelector("text=チームを選んでください"); await a.click("[aria-label=閉じる]"); await a.click("text=保存せず閉じる"); ok("チームを選ばずに旅行は作れない");
+  await a.click("text=家族の旅"); await a.click(".title"); await a.click(".chip:has-text('別チーム')"); await a.waitForSelector("text=今のチームだけの人は見られなくなります"); await submit(a); assert.equal(sql("select t.name from trips join teams t on t.id=team_id where title='家族の旅'"), "別チーム"); ok("旅行を別のチームへ移せる");
+  await a.goto(URL0 + "#/me"); await a.click(".line-btn:has-text('別チーム')"); await a.waitForSelector("text=このチームは削除できません"); await a.click("text=チームの名前を変える"); await field(a, "チームの名前").fill("友人"); await a.click(".sheet-foot button"); await a.waitForSelector(".sheet h2:has-text('友人')"); await a.click("[aria-label=閉じる]");
+  await a.click(".line-btn:has-text('家族')"); await a.click("text=チームを削除"); await a.click(".danger"); await a.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select string_agg(name,',') from teams"), "友人"); ok("チームの名前を変え、空のチームを消せる");
   // ── カレンダー、マップ、ブラウザで開く案内 ──
   const L = await user("Lin"), l = L.p;
   await L.c.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) Safari Line/15.0" }));
-  await l.goto(URL0); await l.waitForSelector("text=招待制です"); sql("update profiles set approved=true where display_name='Lin'"); await l.reload();
+  await l.goto(URL0); await l.waitForSelector("text=招待制です"); sql("update profiles set approved=true where display_name='Lin'"); await l.reload(); await l.waitForSelector("text=まだどのチームにも入っていません"); sql("insert into team_members(team_id,user_id) select t.id,p.user_id from teams t, profiles p where p.display_name='Lin'; delete from trips"); await l.reload();
   await l.click("text=最初の旅行を作る"); await field(l, "旅行の名前").fill("冬の旅"); await field(l, "行き先").fill("石川、福井"); await l.waitForSelector("text=マップで色がつく所: 石川、福井");
   await field(l, "開始日").fill("2027-01-09"); await field(l, "終了日").fill("2027-01-11"); await submit(l); await l.click("[aria-label=戻る]");
   await l.click(".openbar .btn"); await l.waitForFunction(() => localStorage.getItem("fake-opened")); assert.equal(await l.evaluate(() => localStorage.getItem("fake-opened")), "true " + URL0); ok("LINEの中から、外のブラウザで開ける");

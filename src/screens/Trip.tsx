@@ -1,34 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { inviteUrl } from "../config";
 import { dayTone, isUrl, md, today, wd } from "../lib/dates";
-import { CATEGORY, KIND, dayItems, inRange, itineraryText, memberNames, moveSort, myRole, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
-import { api, errText, insert, run as call, save, toast, useStore } from "../lib/store";
+import { CATEGORY, KIND, dayItems, inRange, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
+import { errText, insert, save, toast, useStore } from "../lib/store";
 import type { Category, Expense, Item, Trip } from "../lib/types";
 import { ExpenseForm, ItemForm, newId, TripForm } from "../ui/forms";
+import { copyText } from "../ui/copy";
 import { homeHref } from "../ui/home";
 import { Icon } from "../ui/icon";
-import { DangerButton, ErrorLine, Sheet, useBusy } from "../ui/sheet";
+import { ErrorLine, useBusy } from "../ui/sheet";
+import { TeamSheet } from "../ui/team";
 
 export type Tab = "plan" | "wish" | "todo" | "cost";
 type Open = { k: "trip" } | { k: "people" } | { k: "item"; item: Item | null; day: string | null } | { k: "cost"; e: Expense | null } | null;
-
-export async function copyText(t: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(t); return true; } catch { /* 古い方法で試す */ }
-  const a = document.createElement("textarea");
-  a.value = t; a.readOnly = true; a.style.cssText = "position:fixed;opacity:0;font-size:16px";
-  document.body.append(a); a.select(); a.setSelectionRange(0, t.length);
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch { /* 下で知らせる */ }
-  a.remove();
-  return ok;
-}
 
 export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string | null }) {
   const s = useStore();
   const [open, setOpen] = useState<Open>(null);
   const trip = s.data.trips.find((t) => t.id === id);
   if (!trip) return <main className="gate"><p>{s.loaded ? "この旅行は見つかりません。削除されたか、メンバーから外れています。" : "読み込んでいます"}</p><a className="btn main" href={homeHref()}>一覧へ戻る</a></main>;
-  const items = tripItems(s.data, id), owner = myRole(s.data.members, id, s.me) === "owner";
+  const items = tripItems(s.data, id), team = s.data.teams.find((t) => t.id === trip.team_id);
   const close = () => setOpen(null);
   const edit = (item: Item) => setOpen({ k: "item", item, day: item.day });
   const NAV: { t: Tab; icon: "list" | "spot" | "check" | "yen"; text: string }[] = [
@@ -39,9 +29,9 @@ export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string
         <a className="ibtn" href={homeHref()} aria-label="戻る"><Icon n="back" s={24} /></a>
         <button className="title" onClick={() => setOpen({ k: "trip" })} aria-label={`${trip.title} を編集`}>
           <span className="line"><span className="brush clip" role="heading" aria-level={1}>{trip.title}</span><Icon n="edit" s={15} /></span>
-          <span className="small clip">{memberNames(s.data, id, s.me).join("・")}</span>
+          <span className="small clip">{memberNames(s.data, trip.team_id, s.me).join("・")}</span>
         </button>
-        <button className="btn glass" onClick={() => setOpen({ k: "people" })}><Icon n={owner ? "invite" : "user"} s={19} />{owner ? "招待" : "メンバー"}</button>
+        <button className="btn glass" onClick={() => setOpen({ k: "people" })}><Icon n={s.admin ? "invite" : "user"} s={19} />{s.admin ? "招待" : "メンバー"}</button>
       </header>
       {tab === "plan" && <Plan trip={trip} items={items} edit={edit} add={(day) => setOpen({ k: "item", item: null, day })} dates={() => setOpen({ k: "trip" })} me={s.me} first={day} />}
       {tab === "wish" && <main className="scroll" data-scroll>
@@ -52,10 +42,10 @@ export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string
       {tab === "todo" && <Todos trip={trip} items={items} edit={edit} />}
       {tab === "cost" && <Costs trip={trip} me={s.me} open={(e) => setOpen({ k: "cost", e })} />}
       <nav className="nav">{NAV.map((n) => <a key={n.t} href={`#/trip/${id}/${n.t}`} onClick={(e) => { e.preventDefault(); location.replace(`#/trip/${id}/${n.t}`); }} aria-current={n.t === tab ? "page" : undefined}><Icon n={n.icon} s={21} />{n.text}</a>)}</nav>
-      {open?.k === "trip" && <TripForm trip={trip} owner={owner} close={close} />}
+      {open?.k === "trip" && <TripForm trip={trip} close={close} />}
       {open?.k === "item" && <ItemForm trip={trip} item={open.item} day={open.day} close={close} />}
       {open?.k === "cost" && <ExpenseForm trip={trip} expense={open.e} close={close} />}
-      {open?.k === "people" && <People trip={trip} owner={owner} close={close} />}
+      {open?.k === "people" && team && <TeamSheet team={team} close={close} />}
     </>
   );
 }
@@ -171,29 +161,5 @@ function Costs({ trip, me, open }: { trip: Trip; me: string; open: (e: Expense |
       {priv.length > 0 && <><h2 className="sec with"><Icon n="lock" s={15} />自分だけに見える費用　{yen(sum(priv))}</h2><div className="glass group">{priv.map(row)}</div></>}
       <div className="acts end"><button className="btn main" onClick={() => open(null)}><Icon n="plus" s={19} />費用を追加</button></div>
     </main>
-  );
-}
-
-function People({ trip, owner, close }: { trip: Trip; owner: boolean; close: () => void }) {
-  const s = useStore(), b = useBusy();
-  const [url, setUrl] = useState("");
-  const ms = s.data.members.filter((m) => m.trip_id === trip.id).sort((x, y) => x.joined_at.localeCompare(y.joined_at));
-  const text = `「${trip.title}」の計画を一緒に作りませんか？\n下のリンクから参加できます。1人だけが使えて、期限は14日です。\n${url}`;
-  const kick = (u: string) => b.run(async () => { await call((x) => x.removeMember(trip.id, u)); if (u === s.me) { close(); location.hash = "#/"; } });
-  return (
-    <Sheet title={owner ? "招待とメンバー" : "メンバー"} onClose={close}>
-      {owner && <div className="invite">
-        {!url ? <><button className="btn main wide" disabled={b.busy} onClick={() => void b.run(async () => setUrl(inviteUrl(await api().createInvite(trip.id))))}>{b.slow ? "作成中…" : "招待リンクを作る"}</button>
-          <p className="hint">1本のリンクで1人が参加できます。期限は14日です。</p></>
-          : <><p className="url">{url}</p><div className="row">
-            <button className="btn main" onClick={() => void b.run(async () => { if ((await api().shareInvite(text)) === "sent") toast("送りました"); })}>LINEで送る</button>
-            <button className="btn quiet" onClick={async () => toast(await copyText(text) ? "コピーしました" : "コピーできませんでした")}><Icon n="copy" s={17} />コピー</button></div>
-            <button className="btn quiet center" onClick={() => setUrl("")}>もう1人招待する</button></>}
-      </div>}
-      <ErrorLine text={b.error} />
-      <ul className="people">{ms.map((m) => <li key={m.user_id}><span>{nameOf(s.data.profiles, m.user_id, s.me)}{m.role === "owner" && <small className="sub">　作成者</small>}</span>
-        {owner && m.user_id !== s.me && <DangerButton label="外す" ask="この旅行を見られなくなります。" yes="外す" busy={b.busy} onYes={() => void kick(m.user_id)} />}</li>)}</ul>
-      {!owner && <DangerButton label="この旅行から抜ける" ask="戻るには、もう一度招待が必要です。" yes="抜ける" busy={b.busy} onYes={() => void kick(s.me)} />}
-    </Sheet>
   );
 }

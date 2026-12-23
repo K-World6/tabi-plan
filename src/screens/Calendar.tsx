@@ -2,16 +2,15 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { months, onDay } from "../lib/calendar";
 import { dayTone, md, today, wd } from "../lib/dates";
 import { isPast } from "../lib/logic";
-import { useStore } from "../lib/store";
-import { HomeHead, HomeNav } from "../ui/home";
+import { HomeHead, HomeNav, useTeamView } from "../ui/home";
 import { Icon } from "../ui/icon";
 import { Sheet } from "../ui/sheet";
 import { Row } from "./Trip";
 
 export function CalendarScreen() {
-  const s = useStore(), now = today(), box = useRef<HTMLElement>(null);
+  const data = useTeamView(), now = today(), box = useRef<HTMLElement>(null);
   const [day, setDay] = useState<string | null>(null);
-  const ms = useMemo(() => months(s.data, now), [s.data, now]);
+  const ms = useMemo(() => months(data, now), [data, now]);
   useLayoutEffect(() => { // 今月から見せる。前の月は上へたどれる
     const el = box.current?.querySelector<HTMLElement>(`[data-ym="${now.slice(0, 7)}"]`);
     if (box.current && el) box.current.scrollTop = el.offsetTop - box.current.offsetTop;
@@ -42,7 +41,7 @@ export function CalendarScreen() {
       </main>
       <HomeNav tab="cal" />
       {day && <Sheet title={`${md(day)}(${wd(day)})`} onClose={() => setDay(null)}>
-        {onDay(s.data, day).map(({ trip, items }) => (
+        {onDay(data, day).map(({ trip, items }) => (
           <section key={trip.id} className="dayof">
             <h3>{trip.title}</h3>
             {items.map((i) => <Row key={i.id} i={i} onClick={() => go(trip.id)} />)}

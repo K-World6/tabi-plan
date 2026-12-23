@@ -13,7 +13,7 @@ const diff = <T extends object>(a: T, b: T) =>
   Object.fromEntries((Object.keys(b) as (keyof T)[]).filter((k) => a[k] !== b[k]).map((k) => [k, b[k]])) as Partial<T>;
 
 const LABEL: Record<string, string> = {
-  title: "題名", destination: "行き先", start_date: "開始日", end_date: "終了日", note: "メモ", kind: "種類", day: "日付", start_time: "開始時刻",
+  team_id: "チーム", title: "題名", destination: "行き先", start_date: "開始日", end_date: "終了日", note: "メモ", kind: "種類", day: "日付", start_time: "開始時刻",
   end_time: "終了時刻", place: "場所", url: "リンク", category: "種類", amount: "金額", paid_on: "支払った日", paid_by: "支払った人", private: "見せる範囲", deleted_at: "削除", done: "完了",
 };
 function show(k: string, v: unknown): string {
@@ -21,6 +21,7 @@ function show(k: string, v: unknown): string {
   if (k === "kind") return KIND[v as Kind];
   if (k === "category") return CATEGORY[v as Category];
   if (k === "amount") return yen(v as number);
+  if (k === "team_id") return get().data.teams.find((t) => t.id === v)?.name ?? "別のチーム";
   if (k === "paid_by") return nameOf(get().data.profiles, v as string, get().me);
   if (k === "private") return v ? "自分だけ" : "全員";
   if (/date|day|paid_on/.test(k)) return `${md(v as string)}(${wd(v as string)})`;
@@ -67,8 +68,10 @@ const SaveBtn = ({ b, text = "保存" }: { b: { busy: boolean; slow: boolean }; 
 );
 
 // ── 旅行 ──
-export function TripForm({ trip, owner, close, created }: { trip: Trip | null; owner: boolean; close: () => void; created?: (id: string) => void }) {
-  const init = { title: trip?.title ?? "", destination: trip?.destination ?? "", start_date: trip?.start_date ?? null, end_date: trip?.end_date ?? null, note: trip?.note ?? "" };
+export function TripForm({ trip, close, created }: { trip: Trip | null; close: () => void; created?: (id: string) => void }) {
+  const { data, me, admin, team: seen } = get(), teams = data.teams;
+  const own = !trip || admin || trip.created_by === me; // 消す、別のチームへ移すのは、作った人と管理者
+  const init = { team_id: trip?.team_id ?? (teams.length === 1 ? teams[0].id : teams.some((t) => t.id === seen) ? seen : ""), title: trip?.title ?? "", destination: trip?.destination ?? "", start_date: trip?.start_date ?? null, end_date: trip?.end_date ?? null, note: trip?.note ?? "" };
   const [first] = useState(init), [v, setV] = useState(init), [id] = useState(trip?.id ?? newId());
   const [shift, setShift] = useState(true);
   const s = useSave("trips", trip, close);
@@ -79,12 +82,13 @@ export function TripForm({ trip, owner, close, created }: { trip: Trip | null; o
   const submit = () => {
     const title = v.title.trim();
     if (!title) return s.setError("旅行の名前を入れてください");
+    if (!v.team_id) return s.setError("チームを選んでください");
     if (v.end_date && !v.start_date) return s.setError("開始日を入れてください");
     if (v.start_date && v.end_date && v.end_date < v.start_date) return s.setError("終了日は、開始日と同じか後の日にしてください");
     if (range(v.start_date, v.end_date).length > 60) return s.setError("期間は60日までにしてください");
     const next = { ...v, title, destination: v.destination.trim(), note: v.note.trim(), end_date: v.start_date ? v.end_date ?? v.start_date : null };
     if (!trip) return void s.run(async () => {
-      await call((b) => b.createTrip({ id, title, destination: next.destination, start_date: next.start_date, end_date: next.end_date }));
+      await call((b) => b.createTrip({ id, team_id: v.team_id, title, destination: next.destination, start_date: next.start_date, end_date: next.end_date }));
       close(); created?.(id);
     });
     const patch = diff(first, next);
@@ -113,11 +117,13 @@ export function TripForm({ trip, owner, close, created }: { trip: Trip | null; o
           }} /></Field>
           <Field label="終了日"><input type="date" value={v.end_date ?? ""} min={v.start_date ?? undefined} onChange={(e) => up({ end_date: e.target.value || null })} /></Field>
         </div>
+        {own && teams.length > 1 && <Chips label="チーム" value={v.team_id} options={teams.map((t) => ({ v: t.id, text: t.name }))} onPick={(team_id) => up({ team_id })} />}
+        {trip && v.team_id !== trip.team_id && <p className="hint">保存すると、「{teams.find((t) => t.id === v.team_id)?.name}」のメンバーに見えるようになり、今のチームだけの人は見られなくなります。</p>}
         {!trip && <p className="hint">日程は、決まってからでも入れられます。</p>}
         {moved && <label className="check"><input type="checkbox" checked={shift} onChange={(e) => setShift(e.target.checked)} />予定の日付も同じ日数だけずらす</label>}
         {trip && <Field label="メモ"><textarea rows={3} maxLength={2000} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>}
         <ErrorLine text={s.error} />
-        {trip && owner && <DangerButton label="旅行を削除" ask="行程も費用も、全員の画面から消えます。元に戻せません。" yes="削除する" busy={s.busy}
+        {trip && own && <DangerButton label="旅行を削除" ask="行程も費用も、全員の画面から消えます。元に戻せません。" yes="削除する" busy={s.busy}
           onYes={() => void s.run(async () => { await call((b) => b.deleteTrip(trip.id)); close(); location.hash = "#/"; })} />}
       </Sheet>
     </form>
@@ -203,7 +209,7 @@ export function ExpenseForm({ trip, expense, close }: { trip: Trip; expense: Exp
   const [first] = useState(init), [v, setV] = useState(init), [id] = useState(newId);
   const s = useSave("expenses", expense, close);
   const up = (p: Partial<typeof v>) => setV({ ...v, ...p });
-  const people = st.data.members.filter((m) => m.trip_id === trip.id).map((m) => m.user_id).sort((a) => (a === st.me ? -1 : 0));
+  const people = st.data.members.filter((m) => m.team_id === trip.team_id).map((m) => m.user_id).sort((a) => (a === st.me ? -1 : 0));
   if (v.paid_by && !people.includes(v.paid_by)) people.push(v.paid_by);
   const mine = !expense || expense.created_by === st.me;
   const submit = () => {

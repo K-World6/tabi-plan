@@ -101,7 +101,8 @@ async function enter(uid: string) {
   set({ me: uid, myName: p.data.display_name, admin: p.data.is_admin, ...(other ? { data: EMPTY, loaded: false } : {}) });
   await reload();
   set({ phase: "ready" });
-  if (opened && get().data.trips.some((t) => t.id === opened)) location.hash = `#/trip/${opened}`;
+  const team = get().data.teams.find((t) => t.id === opened);
+  if (team) { location.hash = "#/"; toast(`チーム「${team.name}」に参加しました`); }
 }
 
 let booting = false;

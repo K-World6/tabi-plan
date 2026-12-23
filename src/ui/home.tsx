@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DEMO, openInBrowser } from "#entry";
-import { ls } from "../lib/store";
+import { teamView } from "../lib/logic";
+import { ls, pickTeam, useStore } from "../lib/store";
 import { Icon, type IconName } from "./icon";
 
 export type HomeTab = "list" | "cal" | "map";
@@ -13,7 +14,14 @@ export const homeHref = () => HOME[last];
 /** LINEの中で開いているか(見本では案内の見た目を確かめられるように出す) */
 export const inLine = () => DEMO || /\bLine\//i.test(navigator.userAgent);
 
+/** 選んだチームに絞った内容 */
+export function useTeamView() {
+  const s = useStore();
+  return useMemo(() => teamView(s.data, s.team), [s.data, s.team]);
+}
+
 export function HomeHead({ title }: { title: string }) {
+  const s = useStore(), teams = s.data.teams, on = teams.some((t) => t.id === s.team) ? s.team : "";
   const [hide, setHide] = useState(() => ls.get("open-bar") === "off");
   return (
     <>
@@ -23,6 +31,8 @@ export function HomeHead({ title }: { title: string }) {
         <button className="btn main" onClick={() => void openInBrowser()}>ブラウザで開く</button>
         <button className="ibtn" aria-label="この案内を閉じる" onClick={() => { ls.set("open-bar", "off"); setHide(true); }}><Icon n="close" s={17} /></button>
       </div>}
+      {teams.length > 1 && <div className="teams" role="group" aria-label="見るチーム">{[{ id: "", name: "すべて" }, ...teams].map((t) => (
+        <button key={t.id} aria-pressed={t.id === on} onClick={() => pickTeam(t.id)}>{t.name}</button>))}</div>}
     </>
   );
 }

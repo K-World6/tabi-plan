@@ -15,37 +15,50 @@ update public.profiles set approved=true, is_admin=true where display_name='A';
 \set a '\'00000000-0000-0000-0000-00000000000a\''
 \set b '\'00000000-0000-0000-0000-00000000000b\''
 \set c '\'00000000-0000-0000-0000-00000000000c\''
+\set fam '\'30000000-0000-0000-0000-000000000001\''
+\set fri '\'30000000-0000-0000-0000-000000000002\''
 \set t1 '\'10000000-0000-0000-0000-000000000001\''
 \set t2 '\'10000000-0000-0000-0000-000000000002\''
 set role authenticated;
 select pg_temp.act(:b);
-select pg_temp.ok('招待前は旅行を作れない', pg_temp.denied($$select public.create_trip(gen_random_uuid(),'x')$$));
+select pg_temp.ok('招待前は旅行を作れない', pg_temp.denied($$select public.create_trip(gen_random_uuid(),'30000000-0000-0000-0000-000000000001','x')$$));
 select pg_temp.ok('承認を自分で書き換えられない', pg_temp.denied($$update public.profiles set approved=true$$));
 select pg_temp.act(:a);
-select public.create_trip(:t1,'金沢','石川','2027-01-09','2027-01-11'); select public.create_trip(:t1,'金沢');
-select public.create_trip(:t2,'秘密の旅行');
+select public.create_team(:fam,' 家族 '); select public.create_team(:fam,'家族'); select public.create_team(:fri,'友人');
+select pg_temp.ok('チームを作ると管理者が入る', (select count(*) from public.team_members where user_id=:a)=2 and (select count(*) from public.teams)=2);
+select public.create_trip(:t1,:fam,'金沢','石川','2027-01-09','2027-01-11'); select public.create_trip(:t1,:fam,'金沢');
+select public.create_trip(:t2,:fri,'友人の旅行');
 select pg_temp.ok('作り直しで2つにならない', (select count(*) from public.trips)=2);
-select public.create_invite(:t1,'Bさん') as inv \gset
-select public.create_invite(:t1,'Cさん') as inv2 \gset
+select public.create_invite(:fam) as inv \gset
+select public.create_invite(:fri) as inv2 \gset
 select pg_temp.act(:b);
-select pg_temp.ok('招待されていない人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.invites)=0);
-select pg_temp.ok('招待で入れる', public.redeem_invite(:'inv')=:t1::uuid);
-select pg_temp.ok('入った後は同じリンクで開ける', public.redeem_invite(:'inv')=:t1::uuid);
+select pg_temp.ok('招待されていない人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.invites)=0 and (select count(*) from public.teams)=0 and (select count(*) from public.team_members)=0);
+select pg_temp.ok('招待で入れる', public.redeem_invite(:'inv')=:fam::uuid);
+select pg_temp.ok('入った後は同じリンクで開ける', public.redeem_invite(:'inv')=:fam::uuid);
 select pg_temp.act(:c);
 select pg_temp.ok('使用済みの招待は使えない', public.redeem_invite(:'inv') is null);
+select pg_temp.ok('友人のチームに入れる', public.redeem_invite(:'inv2')=:fri::uuid);
 select pg_temp.act(:b);
-select pg_temp.ok('招待された旅行だけ見える', (select array_agg(title) from public.trips)=array['金沢']);
-select pg_temp.ok('相手の名前が見える', (select count(*) from public.profiles)=2);
+select pg_temp.ok('自分のチームの旅行だけ見える', (select array_agg(title) from public.trips)=array['金沢'] and (select array_agg(name) from public.teams)=array['家族']);
+select pg_temp.ok('同じチームの人だけ名前が見える', (select array_agg(display_name order by display_name) from public.profiles)=array['A','B']);
 insert into public.trip_items(id,trip_id,kind,title) values('20000000-0000-0000-0000-000000000001',:t1,'spot','B予定');
-select pg_temp.ok('他の旅行には書けない', pg_temp.denied($$insert into public.trip_items(trip_id,kind) values('10000000-0000-0000-0000-000000000002','spot')$$));
+select pg_temp.ok('ほかのチームの旅行には書けない', pg_temp.denied($$insert into public.trip_items(trip_id,kind) values('10000000-0000-0000-0000-000000000002','spot')$$));
+select pg_temp.ok('ほかのチームには旅行を作れない', pg_temp.denied($$select public.create_trip(gen_random_uuid(),'30000000-0000-0000-0000-000000000002','x')$$));
 select pg_temp.ok('メンバーは旅行を直せる', pg_temp.hits($$update public.trips set note='メモ'$$)=1);
-select pg_temp.ok('メンバーは旅行を消せない', pg_temp.hits($$delete from public.trips$$)=0);
-select pg_temp.ok('メンバーは招待できない', pg_temp.denied($$select public.create_invite('10000000-0000-0000-0000-000000000001','x')$$));
+select pg_temp.ok('ほかの人が作った旅行は消せない', pg_temp.hits($$delete from public.trips$$)=0);
+select pg_temp.ok('メンバーは招待できない', pg_temp.denied($$select public.create_invite('30000000-0000-0000-0000-000000000001')$$));
+select pg_temp.ok('メンバーはチームを作れない', pg_temp.denied($$select public.create_team(gen_random_uuid(),'x')$$));
+select pg_temp.ok('メンバーはチームを変えられない', pg_temp.hits($$update public.teams set name='x'$$)=0 and pg_temp.hits($$delete from public.teams$$)=0);
+select pg_temp.ok('自分でチームに入れない', pg_temp.denied($$insert into public.team_members(team_id,user_id) values('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-00000000000b')$$));
+select pg_temp.ok('メンバーはほかの人を外せない', pg_temp.denied($$select public.remove_team_member('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a')$$));
 insert into public.expenses(trip_id,title,amount,paid_by) values(:t1,'共有',100,:a);
 insert into public.expenses(trip_id,title,amount,paid_by,private) values(:t1,'Bだけ',200,:b,true);
-select pg_temp.ok('支払った人はメンバーに限る', pg_temp.denied($$insert into public.expenses(trip_id,amount,paid_by) values('10000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-00000000000c')$$));
+select pg_temp.ok('支払った人はチームの人に限る', pg_temp.denied($$insert into public.expenses(trip_id,amount,paid_by) values('10000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-00000000000c')$$));
+select public.create_trip('10000000-0000-0000-0000-000000000003',:fam,'Bが作った旅行');
+select pg_temp.ok('入っていないチームへは移せない', pg_temp.denied($$update public.trips set team_id='30000000-0000-0000-0000-000000000002' where title='Bが作った旅行'$$));
+select pg_temp.ok('自分が作った旅行は消せる', pg_temp.hits($$delete from public.trips where title='Bが作った旅行'$$)=1);
 select pg_temp.act(:a);
-select pg_temp.ok('自分だけの費用は他の人に返らない', (select array_agg(title) from public.expenses)=array['共有']);
+select pg_temp.ok('自分だけの費用は管理者にも返らない', (select array_agg(title) from public.expenses)=array['共有']);
 select pg_temp.ok('他の人の費用を自分だけにできない', pg_temp.denied($$update public.expenses set private=true$$));
 select updated_at as u1 from public.trip_items \gset
 select pg_temp.ok('作成者と更新者はサーバーが付ける', (select created_by from public.trip_items)=:b::uuid);
@@ -57,24 +70,39 @@ select pg_temp.ok('旅行IDは変えられない', pg_temp.denied($$update publi
 select pg_temp.ok('行の完全削除はできない', pg_temp.denied($$delete from public.trip_items$$));
 select pg_temp.ok('LINEとの対応は読めない', pg_temp.denied($$select * from public.line_links$$));
 select pg_temp.ok('管理者以外は一覧を見られない', pg_temp.denied($$select * from public.admin_list_members()$$));
+-- 両方のチームに入っていても、ほかの人の旅行は移せない
+reset role; insert into public.team_members(team_id,user_id) values(:fri,:b); set role authenticated;
+select pg_temp.ok('ほかの人が作った旅行は移せない', pg_temp.denied($$update public.trips set team_id='30000000-0000-0000-0000-000000000002' where title='金沢'$$));
 select pg_temp.act(:a);
-select pg_temp.ok('作成者は外せない', pg_temp.denied($$select public.remove_trip_member('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a')$$));
-select public.remove_trip_member(:t1,:b);
+update public.trips set team_id=:fri where id=:t1; select pg_temp.act(:c);
+select pg_temp.ok('管理者は旅行を移せて、移した先の人に見える', (select count(*) from public.trips)=2);
+select pg_temp.act(:a); update public.trips set team_id=:fam where id=:t1; select pg_temp.act(:c);
+select pg_temp.ok('戻すと見えなくなる', (select count(*) from public.trips)=1);
+select pg_temp.act(:a);
+select pg_temp.ok('旅行が残るチームは消せない', pg_temp.denied($$delete from public.teams$$));
+select pg_temp.ok('管理者は外せない', pg_temp.denied($$select public.remove_team_member('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a')$$));
+select pg_temp.ok('ほかに利用者がいる間は、最後の管理者は退会できない', pg_temp.denied($$select public.delete_own_account()$$));
+select public.remove_team_member(:fam,:b); select public.remove_team_member(:fri,:b);
 select pg_temp.ok('支払った人が抜けても費用は残り直せる', pg_temp.hits($$update public.expenses set amount=150$$)=1);
 select pg_temp.act(:b);
-select pg_temp.ok('外された人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.trip_items)=0);
-select pg_temp.act(:a); select public.set_member_blocked(:c,true); select pg_temp.act(:c);
-select pg_temp.ok('停止された人は招待でも戻れない', public.redeem_invite(:'inv2') is null);
-select pg_temp.act(:a); select public.set_member_blocked(:c,false); select pg_temp.act(:c); select public.redeem_invite(:'inv2');
-reset role; update public.invites set expires_at=now()-interval '1 day', used_at=null, used_by=null; set role authenticated;
+select pg_temp.ok('外された人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.trip_items)=0 and (select count(*) from public.expenses)=0);
+select pg_temp.act(:c); select public.remove_team_member(:fri,:c);
+select pg_temp.ok('自分でチームから抜けられる', (select count(*) from public.trips)=0);
+select pg_temp.act(:a); select public.create_invite(:fri) as inv3 \gset
+select public.set_member_blocked(:c,true); select pg_temp.act(:c);
+select pg_temp.ok('停止された人は招待でも戻れない', public.redeem_invite(:'inv3') is null);
+reset role; update public.invites set expires_at=now()-interval '1 day' where token=:'inv3'; set role authenticated;
 select pg_temp.act('00000000-0000-0000-0000-00000000000d');
-select pg_temp.ok('期限切れの招待は使えない', public.redeem_invite(:'inv2') is null);
-select pg_temp.act(:a); select public.delete_own_account(); select pg_temp.act(:c);
-select pg_temp.ok('作成者の退会で引き継がれる', (select role from public.trip_members)='owner');
-select pg_temp.ok('退会しても予定は残る', (select count(*) from public.trip_items)=1);
+select pg_temp.ok('期限切れの招待は使えない', public.redeem_invite(:'inv3') is null);
+reset role; update public.profiles set approved=true, is_admin=true where user_id='00000000-0000-0000-0000-00000000000d'; set role authenticated;
+select pg_temp.ok('新しい管理者は、前からあるチーム全部に入る', (select count(*) from public.team_members where user_id='00000000-0000-0000-0000-00000000000d')=2);
+select pg_temp.act(:a); select public.delete_own_account(); select pg_temp.act('00000000-0000-0000-0000-00000000000d');
+select pg_temp.ok('退会しても旅行と予定は残る', (select count(*) from public.trips)=2 and (select count(*) from public.trip_items)=1);
+reset role; delete from auth.users where id in (:b,:c); set role authenticated;
+select public.delete_own_account();
 reset role;
-select pg_temp.ok('1人だけの旅行は退会で消える', (select count(*) from public.trips)=1);
+select pg_temp.ok('最後の1人が退会すると全部消える', (select count(*) from public.trips)=0 and (select count(*) from public.teams)=0);
 set role anon;
 select pg_temp.ok('未ログインでは空', (select count(*) from public.trips)=0);
-select pg_temp.ok('未ログインでは予定を読めない', pg_temp.denied($$select * from public.trip_items$$));
+select pg_temp.ok('未ログインでは予定とチームを読めない', pg_temp.denied($$select * from public.trip_items$$) and pg_temp.denied($$select * from public.teams$$));
 select pg_temp.ok('未ログインでは関数を呼べない', pg_temp.denied($$select public.redeem_invite('x')$$));

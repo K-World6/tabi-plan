@@ -5,8 +5,9 @@ export type Phase = "boot" | "login" | "error" | "uninvited" | "ready";
 export interface State {
   phase: Phase; message: string; me: string; myName: string; admin: boolean;
   data: Snapshot; offline: boolean; loaded: boolean; toast: string;
+  team: string; // 一覧、カレンダー、マップで見るチーム。空なら全部
 }
-let state: State = { phase: "boot", message: "", me: "", myName: "", admin: false, data: EMPTY, offline: false, loaded: false, toast: "" };
+let state: State = { phase: "boot", message: "", me: "", myName: "", admin: false, data: EMPTY, offline: false, loaded: false, toast: "", team: "" };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(p: Partial<State>) { state = { ...state, ...p }; subs.forEach((f) => f()); }
@@ -22,11 +23,13 @@ export const ls = {
   set(k: string, v: string) { try { localStorage.setItem(P + k, v); } catch { /* 空きがなくても画面は動かす */ } },
   del(k: string) { try { localStorage.removeItem(P + k); } catch { /* 同上 */ } },
 };
+state.team = ls.get("team") ?? "";
+export function pickTeam(id: string) { ls.set("team", id); set({ team: id }); }
 interface Cache { me: string; myName: string; admin: boolean; data: Snapshot }
 export function readCache(): Cache | null {
   try {
     const c = JSON.parse(ls.get("cache") ?? "") as Cache;
-    const ok = c.me && (["trips", "members", "profiles", "items", "expenses"] as const).every((k) => Array.isArray(c.data?.[k]));
+    const ok = c.me && (["teams", "trips", "members", "profiles", "items", "expenses"] as const).every((k) => Array.isArray(c.data?.[k]));
     return ok ? c : null;
   } catch { return null; }
 }
@@ -126,6 +129,7 @@ export async function run(f: (b: Backend) => Promise<void>) { await retry(() => 
 
 export function errText(e: unknown): string {
   if (e instanceof GoneError) return "ほかの人が先に削除しました";
+  if (/last admin/.test(String((e as Error)?.message))) return "ほかに利用者がいる間は、管理者のアカウントを削除できません";
   if (isNetErr(e)) return "通信できず、保存できませんでした。電波のよい所でもう一度お試しください";
   return "保存できませんでした。もう一度お試しください";
 }

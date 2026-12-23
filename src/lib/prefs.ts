@@ -44,16 +44,20 @@ export function prefsOf(t: Pick<Trip, "title" | "destination">, items: Item[]): 
 
 export type PrefState = "done" | "plan" | "idea";
 export const PREF_STATE: Record<PrefState, string> = { done: "行った", plan: "予定", idea: "検討中" };
+/** 地図の色の段階。行った回数で4つに分ける */
+export type Level = "l10" | "l4" | "l2" | "l1" | "plan" | "idea";
+export const LEVEL: Record<Level, string> = { l1: "1回", l2: "2〜3回", l4: "4〜9回", l10: "10回以上", plan: "予定", idea: "検討中" };
+export const levelOf = (n: number): Level => (n >= 10 ? "l10" : n >= 4 ? "l4" : n >= 2 ? "l2" : "l1");
 /** 出発した旅行は「行った」、日程未定は「検討中」 */
 export const tripState = (t: Trip, now = today()): PrefState => (!t.start_date ? "idea" : t.start_date <= now ? "done" : "plan");
 
-export interface PrefRow { pref: number; state: PrefState; trips: Trip[] }
+export interface PrefRow { pref: number; state: PrefState; level: Level; count: number; trips: Trip[] }
 export function prefRows(s: Snapshot, now = today()): PrefRow[] {
   const by = new Map<number, Trip[]>();
   for (const t of s.trips) for (const p of prefsOf(t, tripItems(s, t.id))) by.set(p, [...(by.get(p) ?? []), t]);
   const rank: PrefState[] = ["done", "plan", "idea"];
-  return [...by].map(([pref, trips]) => ({
-    pref, state: rank.find((r) => trips.some((t) => tripState(t, now) === r))!,
-    trips: trips.sort((a, b) => (b.start_date ?? "9999").localeCompare(a.start_date ?? "9999")),
-  })).sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state) || a.pref - b.pref);
+  return [...by].map(([pref, trips]) => {
+    const state = rank.find((r) => trips.some((t) => tripState(t, now) === r))!, count = trips.filter((t) => tripState(t, now) === "done").length;
+    return { pref, state, count, level: state === "done" ? levelOf(count) : state, trips: trips.sort((a, b) => (b.start_date ?? "9999").localeCompare(a.start_date ?? "9999")) };
+  }).sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state) || b.count - a.count || a.pref - b.pref);
 }

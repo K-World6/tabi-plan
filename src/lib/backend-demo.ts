@@ -1,4 +1,4 @@
-import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Trip } from "./types";
+import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Team, Trip } from "./types";
 
 export const ME = "me";
 const people: Record<string, string> = { me: "はる", mi: "みさき", ke: "けんた", ha: "母", chi: "父", yu: "ゆうと" };
@@ -9,10 +9,11 @@ const stamp = () => new Date(Date.UTC(2026, 11, 23) + ++n).toISOString();
 export function demoBackend(): Backend {
   const trips: Trip[] = [], members: Member[] = [], items: Item[] = [], expenses: Expense[] = [];
   const names = { ...people };
-  const trip = (id: string, title: string, destination: string, s: string | null, e: string | null, who: string[]) => {
-    trips.push({ id, title, destination, start_date: s, end_date: e, note: "", updated_at: stamp() });
-    who.forEach((u, i) => members.push({ trip_id: id, user_id: u, role: u === ME ? "owner" : "member", joined_at: String(i) }));
-  };
+  const teams: Team[] = [{ id: "fam", name: "家族", created_at: "1" }, { id: "fri", name: "友人", created_at: "2" }];
+  const join = (team_id: string, ...who: string[]) => who.forEach((user_id, i) => members.push({ team_id, user_id, joined_at: String(i) }));
+  join("fam", "me", "mi", "ha", "chi"); join("fri", "me", "ke", "yu");
+  const trip = (id: string, team_id: string, title: string, destination: string, s: string | null, e: string | null) =>
+    void trips.push({ id, team_id, title, destination, start_date: s, end_date: e, note: "", created_by: ME, updated_at: stamp() });
   const item = (t: string, kind: Kind, day: string | null, time: string, title: string, note = "", place = "") => {
     const [a, b] = time.split("-");
     items.push({ id: "i" + ++n, trip_id: t, kind, day, start_time: a || null, end_time: b || null, title, note, place, url: "", done: false,
@@ -22,12 +23,12 @@ export function demoBackend(): Backend {
     expenses.push({ id: "e" + ++n, trip_id: t, category, title, amount, paid_by: by, paid_on: on, private: priv, created_by: by,
       updated_by: by, updated_at: stamp(), deleted_at: null });
 
-  trip("k", "金沢と加賀温泉", "石川県", "2027-01-09", "2027-01-11", ["mi", "ke", "ha", "me"]);
+  trip("k", "fam", "金沢と加賀温泉", "石川県", "2027-01-09", "2027-01-11");
   const [d1, d2, d3] = ["2027-01-09", "2027-01-10", "2027-01-11"];
   item("k", "move", d1, "07:20-09:50", "東京 → 金沢", "北陸新幹線 かがやき 7号車");
   item("k", "spot", d1, "10:30-12:00", "兼六園", "雪吊りを見る", "兼六園");
   item("k", "meal", d1, "12:15", "近江町市場で海鮮丼", "混んでいたら先に美術館へ", "近江町市場");
-  item("k", "spot", d1, "14:00-16:00", "金沢21世紀美術館", "けんたが予約済み", "金沢21世紀美術館");
+  item("k", "spot", d1, "14:00-16:00", "金沢21世紀美術館", "母が予約済み", "金沢21世紀美術館");
   item("k", "meal", d1, "18:30", "ひがし茶屋街で夕食", "店は「行きたい場所」から選ぶ");
   item("k", "stay", d1, "", "金沢駅前のホテル", "15時から入れる 2部屋");
   item("k", "spot", d2, "09:30-11:00", "長町武家屋敷跡を散歩", "荷物はホテルに預ける");
@@ -46,34 +47,39 @@ export function demoBackend(): Backend {
   cost("k", "stay", "金沢駅前のホテル", 29680, "mi", "2026-12-12");
   cost("k", "other", "おみやげ代の予算", 5000, "me", null, true);
 
-  trip("s", "春の京都", "京都府", "2027-03-27", "2027-03-28", ["mi", "me"]);
+  trip("s", "fam", "春の京都", "京都府", "2027-03-27", "2027-03-28");
   item("s", "move", "2027-03-27", "08:00-10:15", "東京 → 京都", "東海道新幹線");
   cost("s", "move", "新幹線", 27800, "mi", "2026-12-20");
-  trip("o", "沖縄 家族旅行", "沖縄県", "2027-07-17", "2027-07-20", ["chi", "ha", "mi", "me"]);
+  trip("o", "fam", "沖縄 家族旅行", "沖縄県", "2027-07-17", "2027-07-20");
   for (const d of ["2027-07-17", "2027-07-18", "2027-07-19"]) item("o", "stay", d, "", "恩納村のホテル");
   cost("o", "stay", "ホテル 前払い", 112000, "chi", "2026-12-18");
-  trip("h", "北海道ドライブ", "北海道", null, null, ["ke", "yu", "me"]);
+  trip("h", "fri", "北海道ドライブ", "北海道", null, null);
   for (const t of ["美瑛の丘", "小樽運河", "旭山動物園", "積丹ブルー", "札幌で味噌ラーメン", "富良野のラベンダー", "登別温泉", "函館の朝市"]) item("h", "spot", null, "", t);
-  trip("b", "箱根", "神奈川県", "2026-10-10", "2026-10-12", ["chi", "ha", "me"]);
+  trip("b", "fam", "箱根", "神奈川県", "2026-10-10", "2026-10-12");
   item("b", "move", "2026-10-10", "09:00", "新宿 → 箱根湯本", "ロマンスカー");
   for (const d of ["2026-10-10", "2026-10-11"]) item("b", "stay", d, "", "強羅の宿");
   item("b", "move", "2026-10-12", "15:00", "箱根湯本 → 新宿");
   cost("b", "stay", "宿 2泊", 94300, "chi", "2026-10-12");
 
-  trip("m", "尾道と宮島", "広島県", "2026-05-03", "2026-05-05", ["mi", "me"]);
+  trip("m", "fam", "尾道と宮島", "広島県", "2026-05-03", "2026-05-05");
   item("m", "move", "2026-05-03", "08:10-12:00", "東京 → 福山", "東海道・山陽新幹線");
   for (const d of ["2026-05-03", "2026-05-04"]) item("m", "stay", d, "", "尾道の宿");
   item("m", "move", "2026-05-05", "16:00", "広島 → 東京");
-  trip("n", "弘前の桜と盛岡", "青森、岩手", "2026-04-18", "2026-04-19", ["ke", "me"]);
+  trip("n", "fri", "弘前の桜と盛岡", "青森、岩手", "2026-04-18", "2026-04-19");
   item("n", "move", "2026-04-18", "07:30", "東京 → 新青森", "東北新幹線");
   item("n", "stay", "2026-04-18", "", "弘前のホテル");
   item("n", "move", "2026-04-19", "17:00", "盛岡 → 東京");
+
+  // マップの段階が見えるように、何度か行った所を足す
+  for (let y = 2016; y <= 2025; y++) trip("se" + y, "fam", "仙台に帰省", "宮城県", `${y}-08-12`, `${y}-08-15`);
+  for (const [i, d] of ["2022-11-19", "2023-11-25", "2024-04-06", "2025-11-22"].entries()) trip("ky" + i, "fam", "京都さんぽ", "京都府", d, d);
+  for (const [i, d] of ["2024-02-10", "2025-02-08"].entries()) trip("na" + i, "fri", "白馬でスキー", "長野県", d, d);
 
   const list = (t: Table) => ({ trips, trip_items: items, expenses })[t] as Rows[Table][];
   const wait = () => new Promise((r) => setTimeout(r, 120));
   return {
     async loadAll() {
-      return structuredClone({ trips, members, profiles: Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name })),
+      return structuredClone({ teams, trips, members, profiles: Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, is_admin: user_id === ME })),
         items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at) });
     },
     async insert(table, row) {
@@ -93,10 +99,13 @@ export function demoBackend(): Backend {
       return structuredClone(r) as Rows[typeof table];
     },
     async fetchOne(table, id) { return structuredClone(list(table).find((x) => x.id === id) ?? null) as Rows[typeof table] | null; },
-    async createTrip(t) { trips.push({ ...t, note: "", updated_at: stamp() }); members.push({ trip_id: t.id, user_id: ME, role: "owner", joined_at: "0" }); },
+    async createTrip(t) { trips.push({ ...t, note: "", created_by: ME, updated_at: stamp() }); },
     async deleteTrip(id) { trips.splice(trips.findIndex((t) => t.id === id), 1); },
     async createInvite() { return "mihon" + Math.random().toString(36).slice(2, 10); },
-    async removeMember(t, u) { members.splice(members.findIndex((m) => m.trip_id === t && m.user_id === u), 1); if (u === ME) trips.splice(trips.findIndex((x) => x.id === t), 1); },
+    async createTeam(id, name) { teams.push({ id, name, created_at: stamp() }); join(id, ME); },
+    async renameTeam(id, name) { teams.find((t) => t.id === id)!.name = name; },
+    async deleteTeam(id) { teams.splice(teams.findIndex((t) => t.id === id), 1); },
+    async removeMember(t, u) { members.splice(members.findIndex((m) => m.team_id === t && m.user_id === u), 1); },
     async setName(name) { names.me = name; },
     async listAllMembers(): Promise<AdminProfile[]> { return Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, approved: true, blocked: false, is_admin: user_id === ME })); },
     async setBlocked() { await wait(); },

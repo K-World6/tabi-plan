@@ -1,5 +1,5 @@
 import { addDays, diffDays, md, range, wd } from "./dates";
-import type { Category, Expense, Item, Kind, Member, Profile, Snapshot, Trip } from "./types";
+import type { Category, Expense, Item, Kind, Profile, Snapshot, Trip } from "./types";
 
 export const KIND: Record<Kind, string> = { move: "移動", stay: "宿泊", spot: "観光", meal: "食事", other: "その他", todo: "やること" };
 export const CATEGORY: Record<Category, string> = { move: "移動", stay: "宿泊", meal: "食事", spot: "観光", other: "その他" };
@@ -57,8 +57,9 @@ export function tripStats(t: Trip, items: Item[], expenses: Expense[], now: stri
 }
 
 /** 名前の並び。自分は最後に「自分」と出す */
-export function memberNames(s: Snapshot, tripId: string, me: string): string[] {
-  const ms = s.members.filter((m) => m.trip_id === tripId).sort((a, b) => a.joined_at.localeCompare(b.joined_at));
+export const teamMembers = (s: Snapshot, team: string) => s.members.filter((m) => m.team_id === team).sort((a, b) => a.joined_at.localeCompare(b.joined_at) || (a.user_id < b.user_id ? -1 : 1));
+export function memberNames(s: Snapshot, team: string, me: string): string[] {
+  const ms = teamMembers(s, team);
   return [...ms.filter((m) => m.user_id !== me), ...ms.filter((m) => m.user_id === me)].map((m) => nameOf(s.profiles, m.user_id, me));
 }
 export function nameOf(ps: Profile[], id: string | null, me: string): string {
@@ -66,7 +67,12 @@ export function nameOf(ps: Profile[], id: string | null, me: string): string {
   const p = ps.find((x) => x.user_id === id);
   return p ? p.display_name || "名前なし" : "以前のメンバー";
 }
-export const myRole = (ms: Member[], tripId: string, me: string) => ms.find((m) => m.trip_id === tripId && m.user_id === me)?.role;
+/** 選んだチームの旅行と予定だけにする。空なら全部 */
+export function teamView(s: Snapshot, team: string): Snapshot {
+  if (!s.teams.some((t) => t.id === team)) return s;
+  const trips = s.trips.filter((t) => t.team_id === team), ids = new Set(trips.map((t) => t.id));
+  return { ...s, trips, items: s.items.filter((i) => ids.has(i.trip_id)), expenses: s.expenses.filter((e) => ids.has(e.trip_id)) };
+}
 
 /** その日の並びの中で、時刻に合う位置を返す。時刻がなければ最後(宿泊は常に最後)、宿泊以外は宿泊の前 */
 export function sortFor(list: Item[], self: { id?: string; kind: Kind; start_time: string | null }): number {
@@ -104,7 +110,7 @@ export function itineraryText(t: Trip, s: Snapshot, me: string): string {
     out.push(`${md(t.start_date)}(${wd(t.start_date)})` + (e !== t.start_date ? `〜${md(e)}(${wd(e)}) ${lengthLabel(t)}` : ""));
   }
   if (t.destination) out.push(`行き先 ${t.destination}`);
-  out.push(memberNames(s, t.id, "").join("・"));
+  out.push(memberNames(s, t.team_id, "").join("・"));
   void me;
   for (const d of tripDays(t, items)) {
     const list = dayItems(items, d);

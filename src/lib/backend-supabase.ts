@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AdminProfile, Backend, Expense, Item, Member, Profile, Rows, Table, Trip } from "./types";
+import type { AdminProfile, Backend, Expense, Item, Member, Profile, Rows, Table, Team, Trip } from "./types";
 
 const COLS: Record<Table, string> = {
-  trips: "id,title,destination,start_date,end_date,note,updated_at",
+  trips: "id,team_id,title,destination,start_date,end_date,note,created_by,updated_at",
   trip_items: "id,trip_id,kind,day,start_time,end_time,title,place,url,note,done,sort,updated_by,updated_at,deleted_at",
   expenses: "id,trip_id,category,title,amount,paid_on,paid_by,private,created_by,updated_by,updated_at,deleted_at",
 };
@@ -36,14 +36,15 @@ export function supabaseBackend(sb: SupabaseClient, share: Backend["shareInvite"
   }
   const b: Backend = {
     async loadAll() {
-      const [trips, members, profiles, items, expenses] = await Promise.all([
+      const [teams, trips, members, profiles, items, expenses] = await Promise.all([
+        all<Team>("teams", "id,name,created_at", ["created_at", "id"]),
         all<Trip>("trips", COLS.trips, ["id"]),
-        all<Member>("trip_members", "trip_id,user_id,role,joined_at", ["trip_id", "user_id"]),
-        all<Profile>("profiles", "user_id,display_name", ["user_id"]),
+        all<Member>("team_members", "team_id,user_id,joined_at", ["team_id", "user_id"]),
+        all<Profile>("profiles", "user_id,display_name,is_admin", ["user_id"]),
         all<Item>("trip_items", COLS.trip_items, ["id"], true),
         all<Expense>("expenses", COLS.expenses, ["id"], true),
       ]);
-      return { trips, members, profiles, items: items.map((i) => shape("trip_items", i)), expenses };
+      return { teams, trips, members, profiles, items: items.map((i) => shape("trip_items", i)), expenses };
     },
     async insert(table, row) {
       const r = (await sb.from(table).insert(row as never).select(COLS[table]).maybeSingle()) as unknown as Res<Rows[typeof table]>;
@@ -63,11 +64,14 @@ export function supabaseBackend(sb: SupabaseClient, share: Backend["shareInvite"
       return row ? shape(table, row) : null;
     },
     async createTrip(t) {
-      must(await sb.rpc("create_trip", { p_id: t.id, p_title: t.title, p_destination: t.destination, p_start: t.start_date, p_end: t.end_date }));
+      must(await sb.rpc("create_trip", { p_id: t.id, p_team: t.team_id, p_title: t.title, p_destination: t.destination, p_start: t.start_date, p_end: t.end_date }));
     },
     async deleteTrip(id) { must(await sb.from("trips").delete().eq("id", id)); },
-    async createInvite(trip) { return must(await sb.rpc("create_invite", { p_trip: trip, p_label: "" })) as string; },
-    async removeMember(trip, user) { must(await sb.rpc("remove_trip_member", { p_trip: trip, p_user: user })); },
+    async createTeam(id, name) { must(await sb.rpc("create_team", { p_id: id, p_name: name })); },
+    async renameTeam(id, name) { must(await sb.from("teams").update({ name }).eq("id", id)); },
+    async deleteTeam(id) { must(await sb.from("teams").delete().eq("id", id)); },
+    async createInvite(team) { return must(await sb.rpc("create_invite", { p_team: team })) as string; },
+    async removeMember(team, user) { must(await sb.rpc("remove_team_member", { p_team: team, p_user: user })); },
     async setName(name) { must(await sb.from("profiles").update({ display_name: name }).eq("user_id", await uid())); },
     async listAllMembers() { return must(await sb.rpc("admin_list_members")) as AdminProfile[]; },
     async setBlocked(user, blocked) { must(await sb.rpc("set_member_blocked", { p_user: user, p_blocked: blocked })); },

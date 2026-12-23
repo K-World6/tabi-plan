@@ -5,7 +5,7 @@ import { countdown, itineraryText, moveSort, sortFor, splitTrips, tripStats } fr
 import { ConflictError, get, GoneError, save, set, setBackend, setPersist } from "../../src/lib/store";
 import { EMPTY, type Backend, type Item, type Trip } from "../../src/lib/types";
 
-const trip = (p: Partial<Trip> = {}): Trip => ({ id: "t", title: "旅", destination: "", start_date: "2027-01-09", end_date: "2027-01-11", note: "", updated_at: "1", ...p });
+const trip = (p: Partial<Trip> = {}): Trip => ({ id: "t", team_id: "t", created_by: null, title: "旅", destination: "", start_date: "2027-01-09", end_date: "2027-01-11", note: "", updated_at: "1", ...p });
 const item = (p: Partial<Item> = {}): Item => ({ id: "i", trip_id: "t", kind: "spot", day: "2027-01-09", start_time: null, end_time: null, title: "x", place: "", url: "", note: "", done: false, sort: 0, updated_by: "b", updated_at: "1", deleted_at: null, ...p });
 
 test("日付と曜日と祝日", () => {
@@ -39,7 +39,7 @@ test("足りない宿と移動を知らせる", () => {
 });
 test("しおりの文章", () => {
   const t = itineraryText(trip({ title: "金沢" }), { ...EMPTY, items: [item({ start_time: "10:30", end_time: "12:00", title: "兼六園", note: "雪吊り" }), item({ id: "w", day: null, title: "寿司" }), item({ id: "d", kind: "todo", day: null, title: "傘" })],
-    members: [{ trip_id: "t", user_id: "a", role: "owner", joined_at: "1" }], profiles: [{ user_id: "a", display_name: "はる" }] }, "a");
+    teams: [], members: [{ team_id: "t", user_id: "a", joined_at: "1" }], profiles: [{ user_id: "a", display_name: "はる", is_admin: false }] }, "a");
   expect(t).toBe("【金沢】\n1/9(土)〜1/11(月祝) 2泊3日\nはる\n\n■ 1/9(土)\n10:30〜12:00 兼六園\n  雪吊り\n\n■ 行きたい場所\n・寿司");
 });
 test("危ないリンクは開かせない", () => { expect(isUrl("javascript:alert(1)")).toBe(false); expect(isUrl("https://example.com/a?b=1")).toBe(true); });
