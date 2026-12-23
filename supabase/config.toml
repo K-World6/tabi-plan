@@ -1,0 +1,12 @@
+# SupabaseのGitHub連携が読む設定。mainへのpushで、migrations/ の新しいSQLと下の関数が本番に反映される
+# SQLは本人の了承を得てから push する
+project_id = "tabi-plan"
+
+[db]
+major_version = 17
+
+# 本人確認は関数の中でLINEに問い合わせて行うので、Verify JWT はオフ
+[functions.line-auth]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/line-auth/index.ts"
