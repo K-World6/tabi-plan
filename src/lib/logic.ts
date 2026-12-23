@@ -1,7 +1,11 @@
 import { addDays, diffDays, md, range, wd } from "./dates";
-import type { Category, Expense, Item, Kind, Profile, Snapshot, Trip } from "./types";
+import type { Category, Expense, Item, Kind, Profile, Ride, Snapshot, Trip } from "./types";
 
 export const KIND: Record<Kind, string> = { move: "移動", stay: "宿泊", spot: "観光", meal: "食事", other: "その他", todo: "やること" };
+export const RIDE: Record<Ride, string> = { shinkansen: "新幹線", train: "電車", bus: "バス", plane: "飛行機", car: "車", bike: "自転車", ship: "船" };
+/** 予定のアイコンと、その読み上げ。移動は選んだ乗り物になる */
+export const itemIcon = (i: Item) => (i.kind === "todo" ? "check" : i.kind === "move" && i.ride ? i.ride : i.kind);
+export const itemLabel = (i: Item) => (i.kind === "move" && i.ride ? RIDE[i.ride] : KIND[i.kind]);
 export const CATEGORY: Record<Category, string> = { move: "移動", stay: "宿泊", meal: "食事", spot: "観光", other: "その他" };
 export const yen = (n: number) => "¥" + n.toLocaleString("ja-JP");
 
@@ -123,7 +127,8 @@ export function itineraryText(t: Trip, s: Snapshot, me: string): string {
     out.push("", `■ ${md(d)}(${wd(d)})`);
     for (const i of list) {
       const time = i.start_time ? i.start_time + (i.end_time ? `〜${i.end_time}` : "") + " " : i.kind === "stay" ? "泊 " : "・";
-      out.push(time + (i.title || KIND[i.kind]));
+      const ride = i.kind === "move" && i.ride ? RIDE[i.ride] : "";
+      out.push(time + (i.title || KIND[i.kind]) + (ride && !i.title.includes(ride) ? ` (${ride})` : ""));
       for (const x of [i.place, i.note, i.url]) if (x) out.push("  " + x.replace(/\n/g, "\n  "));
     }
   }

@@ -36,9 +36,9 @@ try {
   await submit(a); await a.waitForSelector(".days button >> nth=2"); ok("旅行を作れる");
   await a.click("text=予定を追加"); await a.click(".chip:has-text('宿泊')"); await field(a, "名前").fill("駅前の宿"); await field(a, "泊数").selectOption("2"); await submit(a);
   await a.click("text=予定を追加"); await field(a, "名前").fill("兼六園"); await field(a, "開始").fill("10:30"); await submit(a);
-  await a.click("text=予定を追加"); await a.click(".chip:has-text('移動')"); await field(a, "どこから").fill("東京 → 金沢"); await field(a, "出発").fill("07:20"); await submit(a);
+  await a.click("text=予定を追加"); await a.click(".chip:has-text('移動')"); await a.click(".chip:has-text('新幹線')"); await field(a, "どこから").fill("東京 → 金沢"); await field(a, "出発").fill("07:20"); await submit(a);
   const names = (p) => p.locator(".item strong").allTextContents();
-  assert.deepEqual(await names(a), ["東京 → 金沢", "兼六園", "駅前の宿"]); ok("時刻順に並び、宿は最後に来る");
+  assert.deepEqual(await names(a), ["東京 → 金沢", "兼六園", "駅前の宿"]); ok("時刻順に並び、宿は最後に来る"); assert.equal(await a.textContent(".item >> nth=0 >> .kind .sr"), "新幹線"); await a.click(".item >> nth=0"); await a.click(".chip:has-text('飛行機')"); await submit(a); await a.waitForSelector(".item >> nth=0 >> .kind .sr:text-is('飛行機')"); assert.equal(sql("select ride from trip_items where kind='move'"), "plane"); ok("移動の乗り物を選び、変えられる");
   await a.click(".days button >> nth=1"); assert.deepEqual(await names(a), ["駅前の宿"]); await a.click(".days button >> nth=0"); ok("2泊分がまとめて入る");
   await a.click("[aria-label=並べ替え]"); await a.click("[aria-label='兼六園を上へ']"); await a.waitForFunction(() => document.querySelector(".item strong").textContent === "兼六園"); await a.click("text=並べ替えを終える"); ok("並べ替えられる");
   sql("with t as (insert into teams(name) values('別チーム') returning id) insert into trips(title,team_id) select '別の人の旅行', id from t");

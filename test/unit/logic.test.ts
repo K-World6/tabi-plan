@@ -6,7 +6,7 @@ import { ConflictError, get, GoneError, save, set, setBackend, setPersist } from
 import { EMPTY, type Backend, type Item, type Trip } from "../../src/lib/types";
 
 const trip = (p: Partial<Trip> = {}): Trip => ({ id: "t", team_id: "t", created_by: null, title: "旅", destination: "", start_date: "2027-01-09", end_date: "2027-01-11", note: "", updated_at: "1", ...p });
-const item = (p: Partial<Item> = {}): Item => ({ id: "i", trip_id: "t", kind: "spot", day: "2027-01-09", start_time: null, end_time: null, title: "x", place: "", url: "", note: "", done: false, sort: 0, updated_by: "b", updated_at: "1", deleted_at: null, ...p });
+const item = (p: Partial<Item> = {}): Item => ({ id: "i", trip_id: "t", kind: "spot", ride: null, day: "2027-01-09", start_time: null, end_time: null, title: "x", place: "", url: "", note: "", done: false, sort: 0, updated_by: "b", updated_at: "1", deleted_at: null, ...p });
 
 test("日付と曜日と祝日", () => {
   expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
@@ -64,4 +64,9 @@ test("別々の項目の変更は両方残し、同じ項目なら知らせる",
   expect(get().data.items[0].note).toBe("相手");
   row = { ...row, deleted_at: "x", updated_at: "9" };
   await expect(save("trip_items", old, { title: "z" })).rejects.toBeInstanceOf(GoneError);
+});
+test("しおりの文章に乗り物を添える", () => {
+  const mv = (o: Partial<Item>) => itineraryText(trip(), { ...EMPTY, items: [item({ kind: "move", ...o })] }, "a");
+  expect(mv({ title: "東京 → 金沢", ride: "shinkansen" })).toContain("東京 → 金沢 (新幹線)");
+  expect(mv({ title: "空港バス", ride: "bus" })).not.toContain("(バス)");
 });

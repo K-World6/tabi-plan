@@ -1,4 +1,5 @@
 export type Kind = "move" | "stay" | "spot" | "meal" | "todo" | "other";
+export type Ride = "shinkansen" | "train" | "bus" | "plane" | "car" | "bike" | "ship";
 export type Category = "move" | "stay" | "meal" | "spot" | "other";
 
 export interface Trip {
@@ -10,7 +11,8 @@ export interface Member { team_id: string; user_id: string; joined_at: string }
 export interface Profile { user_id: string; display_name: string; is_admin: boolean }
 export interface AdminProfile extends Profile { approved: boolean; blocked: boolean }
 export interface Item {
-  id: string; trip_id: string; kind: Kind; day: string | null; start_time: string | null; end_time: string | null;
+  id: string; trip_id: string; kind: Kind; ride: Ride | null; // ride は移動の時だけ
+  day: string | null; start_time: string | null; end_time: string | null;
   title: string; place: string; url: string; note: string; done: boolean; sort: number;
   updated_by: string | null; updated_at: string; deleted_at: string | null;
 }

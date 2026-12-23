@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { dayTone, md, wd } from "../lib/dates";
-import { dayItems, inRange, KIND, lengthLabel, memberNames, tripDays } from "../lib/logic";
+import { dayItems, inRange, itemIcon, itemLabel, lengthLabel, memberNames, tripDays } from "../lib/logic";
 import { useStore } from "../lib/store";
 import type { Item, Trip } from "../lib/types";
 import { Icon } from "../ui/icon";
@@ -49,7 +49,7 @@ export function Book({ trip, items, day }: { trip: Trip; items: Item[]; day: str
             <h2><b>{md(d)}</b><span className={dayTone(d)}>{wd(d)}</span>{trip.start_date && inRange(trip, d) && <small>{days.filter((x) => inRange(trip, x)).indexOf(d) + 1}日目</small>}</h2>
             {list.length ? <ul>{list.map((i) => <li key={i.id}>
               <time>{i.start_time ? hm(i.start_time) : i.kind === "stay" ? "泊" : ""}{i.end_time && <small>{hm(i.end_time)}</small>}</time>
-              <Icon n={i.kind === "todo" ? "check" : i.kind} s={16} /><span className="sr">{KIND[i.kind]}</span>
+              <Icon n={itemIcon(i)} s={16} /><span className="sr">{itemLabel(i)}</span>
               <span className="book-main"><strong>{i.title || i.place}{i.end_time && <small className="till">　〜{hm(i.end_time)}</small>}</strong>{i.note && <span className="note">{i.note.split("\n")[0]}</span>}</span></li>)}</ul>
               : <p className="sub">予定はまだありません</p>}
           </section>); })}</div>

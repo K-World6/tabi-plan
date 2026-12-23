@@ -3,7 +3,7 @@ import type { AdminProfile, Backend, Expense, Invite, Item, Member, Profile, Row
 
 const COLS: Record<Table, string> = {
   trips: "id,team_id,title,destination,start_date,end_date,note,created_by,updated_at",
-  trip_items: "id,trip_id,kind,day,start_time,end_time,title,place,url,note,done,sort,updated_by,updated_at,deleted_at",
+  trip_items: "id,trip_id,kind,ride,day,start_time,end_time,title,place,url,note,done,sort,updated_by,updated_at,deleted_at",
   expenses: "id,trip_id,category,title,amount,paid_on,paid_by,private,created_by,updated_by,updated_at,deleted_at",
 };
 const hm = (t: string | null) => (t ? t.slice(0, 5) : null);

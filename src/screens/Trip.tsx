@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { dayTone, isUrl, md, today, wd } from "../lib/dates";
-import { CATEGORY, KIND, dayItems, inRange, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
+import { CATEGORY, dayItems, inRange, itemIcon, itemLabel, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
 import { errText, insert, save, toast, useStore } from "../lib/store";
 import { Book } from "./Book";
 import type { Category, Expense, Item, Trip } from "../lib/types";
@@ -56,7 +56,7 @@ export function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?:
   const note = i.note.split("\n")[0] || (i.title ? i.place : "");
   const inner = <>
     {i.day && <span className="time">{i.start_time ? <b>{i.start_time.replace(/^0/, "")}</b> : i.kind === "stay" ? <b>泊</b> : null}{i.end_time && <small>{i.end_time.replace(/^0/, "")}</small>}</span>}
-    <span className={"kind " + (i.kind === "move" || i.kind === "stay" ? "hot" : "")}><Icon n={i.kind === "todo" ? "check" : i.kind} s={19} /><span className="sr">{KIND[i.kind]}</span></span>
+    <span className={"kind " + (i.kind === "move" || i.kind === "stay" ? "hot" : "")}><Icon n={itemIcon(i)} s={19} /><span className="sr">{itemLabel(i)}</span></span>
     <span className="row-main"><strong>{i.title || i.place}</strong>{note && <span className="sub clip">{note}</span>}</span>
     {!move && isUrl(i.url) && <span className="sub"><Icon n="link" s={16} /></span>}
   </>;
