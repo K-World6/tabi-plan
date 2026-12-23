@@ -214,6 +214,10 @@ button.cell:disabled{cursor:default}
 .sheet-body:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .typing .sheet-foot{padding-bottom:8px}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ride-row{display:grid;grid-template-columns:124px minmax(0,1fr);gap:10px}
+.ride{position:relative;display:block}.ride svg{position:absolute;left:10px;top:13px;pointer-events:none}
+.ride select{padding-left:37px;padding-right:24px}
+.btn[aria-disabled=true]{opacity:.45}
 .maps{padding-top:3px;display:flex;flex-direction:column;gap:5px}
 .map-btn{align-self:flex-start;max-width:100%}
 .field>span{font-size:12.5px;color:var(--sub)}

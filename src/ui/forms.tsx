@@ -173,8 +173,10 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
       <Sheet title={todo ? "やること" : item ? "予定の編集" : v.day ? "予定を追加" : "行きたい場所を追加"} onClose={close} dirty={Object.keys(diff(first, v)).length > 0} foot={!s.clashing && <SaveBtn b={s} text={item ? "保存" : "追加"} />}>
         {s.view}
         {!todo && <Chips label="種類" value={v.kind} onPick={(kind) => up({ kind })} options={(["move", "stay", "spot", "onsen", "meal", "other"] as Kind[]).map((k) => ({ v: k, text: KIND[k], icon: <Icon n={k as "move"} s={17} /> }))} />}
-        {v.kind === "move" && <Chips label="乗り物" value={v.ride ?? ""} onPick={(r) => up({ ride: r === v.ride ? null : (r as Ride) })} options={(Object.keys(RIDE) as Ride[]).map((k) => ({ v: k as string, text: RIDE[k], icon: <Icon n={k} s={19} /> }))} />}
-        <Field label={todo ? "内容" : v.kind === "move" ? "どこから どこへ" : "名前"}><input value={v.title} maxLength={120} placeholder={HINT[v.kind]} onChange={(e) => up({ title: e.target.value })} /></Field>
+        <div className={v.kind === "move" ? "ride-row" : undefined}>
+          {v.kind === "move" && <Field label="乗り物"><span className="ride"><Icon n={v.ride ?? "move"} s={20} /><select value={v.ride ?? ""} onChange={(e) => up({ ride: (e.target.value || null) as Ride | null })}>
+            <option value="">未定</option>{(Object.keys(RIDE) as Ride[]).map((k) => <option key={k} value={k}>{RIDE[k]}</option>)}</select></span></Field>}
+          <Field label={todo ? "内容" : v.kind === "move" ? "どこから どこへ" : "名前"}><input value={v.title} maxLength={120} placeholder={HINT[v.kind]} onChange={(e) => up({ title: e.target.value })} /></Field></div>
         {!todo && <>
           {days.length > 0
             ? <Field label="日付"><select value={v.day ?? ""} onChange={(e) => up({ day: e.target.value || null })}>
@@ -191,7 +193,7 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
         <Field label="メモ"><textarea rows={2} maxLength={2000} placeholder={NOTE[v.kind]} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>
         {!todo && <>
           <div className="field"><Field label="場所"><input value={v.place} maxLength={200} placeholder="施設の名前か住所" onChange={(e) => up({ place: e.target.value })} /></Field>
-            {find && <MapLinks q={find} />}</div>
+            <MapLinks q={find} /></div>
           <Field label="リンク"><input type="url" inputMode="url" value={v.url} maxLength={1000} placeholder="https://" onChange={(e) => up({ url: e.target.value })} /></Field>
           {isUrl(v.url) && <Ext className="btn quiet center" href={v.url.trim()}><Icon n="link" s={17} />リンクを開く</Ext>}
         </>}
