@@ -108,6 +108,14 @@ try {
   await a.click("text=家族の旅"); await a.click(".title"); await a.click(".chip:has-text('別チーム')"); await a.waitForSelector("text=今のチームだけの人は見られなくなります"); await submit(a); assert.equal(sql("select t.name from trips join teams t on t.id=team_id where title='家族の旅'"), "別チーム"); ok("旅行を別のチームへ移せる");
   await a.goto(URL0 + "#/me"); await a.click(".line-btn:has-text('別チーム')"); await a.waitForSelector("text=このチームは削除できません"); await a.click("text=チームの名前を変える"); await field(a, "チームの名前").fill("友人"); await a.click(".sheet-foot button"); await a.waitForSelector(".sheet h2:has-text('友人')"); await a.click("[aria-label=閉じる]");
   await a.click(".line-btn:has-text('家族')"); await a.click("text=チームを削除"); await a.click(".danger"); await a.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select string_agg(name,',') from teams"), "友人"); ok("チームの名前を変え、空のチームを消せる");
+  // ── しおり ──
+  const tid = sql("update trips set start_date='2027-02-01', end_date='2027-02-07' where title='家族の旅' returning id").split("\n")[0];
+  const fill = (from, to) => sql(`insert into trip_items(trip_id,kind,day,start_time,end_time,title,note,sort) select '${tid}','spot',date '2027-02-01'+d,make_time(8+n,0,0),make_time(8+n,45,0),'名所と博物館めぐり'||n,'メモ',n from generate_series(0,6) d, generate_series(${from},${to}) n`);
+  const book = async () => { await a.reload(); await a.waitForSelector(".book li"); await a.waitForTimeout(200); return a.evaluate(() => { const e = document.querySelector(".book"); return { over: e.scrollHeight - e.clientHeight, cols: e.dataset.cols, size: e.style.fontSize, n: e.querySelectorAll("li").length }; }); };
+  fill(0, 1); await a.goto(URL0 + `#/trip/${tid}/plan/2027-02-03`); await a.reload(); await a.click(".dayrow >> text=しおり"); let bk = await book(); assert(bk.over <= 1 && bk.cols === "1" && bk.n === 14, JSON.stringify(bk));
+  fill(2, 7); bk = await book(); assert(bk.over <= 1 && bk.cols === "2" && bk.n === 56, JSON.stringify(bk)); await a.screenshot({ path: "/tmp/shots/b-many.png" }); ok("7日で56件の予定も、しおりの1画面に収まる");
+  fill(8, 14); bk = await book(); assert(bk.over > 1); await a.waitForSelector("text=下へ続きます"); await a.screenshot({ path: "/tmp/shots/b-over.png" }); await a.click("[aria-label=しおりを閉じる]"); assert.match(await a.textContent(".days [aria-pressed=true]"), /2\/3/); ok("収まらない時は知らせ、閉じると元の日に戻る");
+  sql("delete from trip_items");
   // ── カレンダー、マップ、ブラウザで開く案内 ──
   const L = await user("Lin"), l = L.p;
   await L.c.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) Safari Line/15.0" }));

@@ -13,7 +13,7 @@ type Route = { name: HomeTab } | { name: "me" } | { name: "trip"; id: string; ta
 function parse(): Route {
   const [, a, id, tab, day] = location.hash.split("/");
   if (location.hash.startsWith("#/me")) return { name: "me" };
-  if (a === "trip" && id) return { name: "trip", id, tab: (["plan", "wish", "todo", "cost"].includes(tab) ? tab : "plan") as Tab, day: /^\d{4}-\d\d-\d\d$/.test(day ?? "") ? day : null };
+  if (a === "trip" && id) return { name: "trip", id, tab: (["book", "plan", "wish", "todo", "cost"].includes(tab) ? tab : "plan") as Tab, day: /^\d{4}-\d\d-\d\d$/.test(day ?? "") ? day : null };
   const home: HomeTab = a === "cal" || a === "map" ? a : "list";
   setHome(home);
   return { name: home };

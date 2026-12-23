@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dayTone, isUrl, md, today, wd } from "../lib/dates";
 import { CATEGORY, KIND, dayItems, inRange, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
 import { errText, insert, save, toast, useStore } from "../lib/store";
+import { Book } from "./Book";
 import type { Category, Expense, Item, Trip } from "../lib/types";
 import { ExpenseForm, ItemForm, newId, TripForm } from "../ui/forms";
 import { copyText } from "../ui/copy";
@@ -10,7 +11,7 @@ import { Icon } from "../ui/icon";
 import { ErrorLine, useBusy } from "../ui/sheet";
 import { TeamSheet } from "../ui/team";
 
-export type Tab = "plan" | "wish" | "todo" | "cost";
+export type Tab = "book" | "plan" | "wish" | "todo" | "cost";
 type Open = { k: "trip" } | { k: "people" } | { k: "item"; item: Item | null; day: string | null } | { k: "cost"; e: Expense | null } | null;
 
 export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string | null }) {
@@ -19,6 +20,7 @@ export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string
   const trip = s.data.trips.find((t) => t.id === id);
   if (!trip) return <main className="gate"><p>{s.loaded ? "この旅行は見つかりません。削除されたか、メンバーから外れています。" : "読み込んでいます"}</p><a className="btn main" href={homeHref()}>一覧へ戻る</a></main>;
   const items = tripItems(s.data, id), team = s.data.teams.find((t) => t.id === trip.team_id);
+  if (tab === "book") return <Book trip={trip} items={items} day={day} />;
   const close = () => setOpen(null);
   const edit = (item: Item) => setOpen({ k: "item", item, day: item.day });
   const NAV: { t: Tab; icon: "list" | "spot" | "check" | "yen"; text: string }[] = [
@@ -80,9 +82,10 @@ function Plan({ trip, items, edit, add, dates, me, first }: { trip: Trip; items:
   };
   return (
     <>
-      <div className={"days glass" + (days.length > 4 ? " many" : "")} ref={tabs}>{days.map((d) => (
+      <div className="dayrow"><button className="glass" onClick={() => location.replace(`#/trip/${trip.id}/book/${day}`)}><Icon n="book" s={20} />しおり</button>
+      <div className={"days glass" + (days.length > 3 ? " many" : "")} ref={tabs}>{days.map((d) => (
         <button key={d} aria-pressed={d === day} className={inRange(trip, d) ? "" : "outside"} onClick={() => { setPicked(d); setSorting(false); }}><b>{md(d)}</b><span className={dayTone(d)}>{wd(d)}</span></button>
-      ))}</div>
+      ))}</div></div>
       <main className="scroll" data-scroll key={day}>
         {!inRange(trip, day) && <p className="hint">旅行の期間の外にある予定です。</p>}
         {list.map((i) => <Row key={i.id} i={i} onClick={() => edit(i)} move={sorting ? (d) => move(i, d) : undefined} />)}

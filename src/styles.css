@@ -70,13 +70,39 @@ b,strong{font-weight:600}
 .stats>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .stats .warn{color:var(--acc)}
 
-.days{flex:none;margin:0 12px 7px;padding:4px;display:flex;gap:4px;position:relative;overflow-x:auto;scrollbar-width:none}
+.dayrow{flex:none;display:flex;gap:7px;margin:0 12px 7px}
+.dayrow>button{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;font-weight:600}
+.days{flex:1;min-width:0;padding:4px;display:flex;gap:4px;position:relative;overflow-x:auto;scrollbar-width:none}
 .days::-webkit-scrollbar{display:none}
 .days button{flex:1;height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px}
 .days.many button{flex:none;min-width:80px}
 .days b{font-size:18px}.days span{font-size:12.5px}
 .days [aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 .days .outside:not([aria-pressed=true]){opacity:.7}
+.book-head{align-items:flex-start;padding:12px 6px 8px 18px}
+.book-head .grow{min-width:0;line-height:1.55}
+.book-head h1{overflow-wrap:anywhere}
+.book-over{flex:none;padding:0 18px 6px}
+.book{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 10px calc(10px + env(safe-area-inset-bottom));line-height:1.35}
+.book-days{padding:.35em .9em .7em}
+.book[data-cols="2"] .book-days{columns:2;column-gap:1.4em;column-rule:1px solid var(--line)}
+.book section{padding-top:.45em}
+.book h2{margin:0 0 .2em;padding-bottom:.15em;display:flex;align-items:baseline;gap:.4em;font-size:1em;font-weight:600;border-bottom:1px solid var(--line);break-after:avoid;color:var(--acc)}
+.book h2 b{font-size:1.25em}.book h2 small{margin-left:auto;font-size:.82em;font-weight:500;color:var(--sub)}
+.book h2 .sun{color:var(--cSun)}.book h2 .sat{color:var(--cSat)}
+.book ul{list-style:none}
+.book li{display:flex;align-items:flex-start;gap:.5em;padding:.17em 0;break-inside:avoid}
+.book time{flex:none;width:2.75em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.book time small{display:block;font-size:.8em;font-weight:400;color:var(--sub)}
+.book svg{width:1.2em;height:1.2em;margin-top:.08em;color:var(--sub)}
+.book-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.book strong{display:block}
+.book .note{display:block;font-size:.82em;color:var(--sub)}
+.book[data-notes=false] :is(.note,time small){display:none}
+.book .till{font-size:.82em;font-weight:400;color:var(--sub);white-space:nowrap}
+.book:is([data-notes=true],[data-cols="2"]) .till{display:none}
+.book[data-clip=true] strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book p{font-size:.9em}
 .item{width:100%;min-height:62px;padding:8px 12px 8px 6px;display:flex;align-items:center;gap:10px}
 .time{width:48px;flex:none;display:flex;flex-direction:column;align-items:center}
 .time b{font-size:16px;line-height:1.25}.time small{font-size:12px;color:var(--sub)}
