@@ -1,4 +1,4 @@
-import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Team, Trip, Visit, Went } from "./types";
+import type { AdminProfile, Backend, Category, Expense, Invite, Item, Kind, Member, Rows, Table, Team, Trip, Visit, Went } from "./types";
 
 export const ME = "me";
 const people: Record<string, string> = { me: "はる", mi: "みさき", ke: "けんた", ha: "母", chi: "父", yu: "ゆうと" };
@@ -78,12 +78,18 @@ export function demoBackend(): Backend {
   // このアプリを使う前の分(大阪、北海道、福岡、長崎)
   const visits: Visit[] = [{ pref: 27, count: 12 }, { pref: 1, count: 2 }, { pref: 40, count: 5 }, { pref: 42, count: 1 }], went: Went[] = [];
 
+  const later = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
+  const invites: Invite[] = [
+    { token: "mihon1", team_id: "fam", label: "おばあちゃん", expires_at: later(11), used_by: null, used_at: null },
+    { token: "mihon2", team_id: "fam", label: "いとこのゆい", expires_at: later(-2), used_by: null, used_at: null },
+    { token: "mihon3", team_id: "fam", label: "お父さん", expires_at: later(-5), used_by: "chi", used_at: later(-8) }];
+
   const list = (t: Table) => ({ trips, trip_items: items, expenses })[t] as Rows[Table][];
   const wait = () => new Promise((r) => setTimeout(r, 120));
   return {
     async loadAll() {
       return structuredClone({ teams, trips, members, profiles: Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, is_admin: user_id === ME })),
-        items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at), visits, went });
+        items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at), visits, went, invites });
     },
     async insert(table, row) {
       await wait();
@@ -104,7 +110,9 @@ export function demoBackend(): Backend {
     async fetchOne(table, id) { return structuredClone(list(table).find((x) => x.id === id) ?? null) as Rows[typeof table] | null; },
     async createTrip(t) { trips.push({ ...t, note: "", created_by: ME, updated_at: stamp() }); },
     async deleteTrip(id) { trips.splice(trips.findIndex((t) => t.id === id), 1); },
-    async createInvite() { return "mihon" + Math.random().toString(36).slice(2, 10); },
+    async createInvite(team_id, label) { const token = "mihon" + Math.random().toString(36).slice(2, 10); invites.push({ token, team_id, label, expires_at: later(14), used_by: null, used_at: null }); return token; },
+    async renameInvite(token, label) { invites.find((i) => i.token === token)!.label = label; },
+    async deleteInvite(token) { invites.splice(invites.findIndex((i) => i.token === token), 1); },
     async createTeam(id, name) { teams.push({ id, name, created_at: stamp() }); join(id, ME); },
     async renameTeam(id, name) { teams.find((t) => t.id === id)!.name = name; },
     async deleteTeam(id) { teams.splice(teams.findIndex((t) => t.id === id), 1); },

@@ -4,6 +4,8 @@ const toMs = (d: string) => Date.parse(d + "T00:00:00Z");
 export const addDays = (d: string, n: number) => new Date(toMs(d) + n * DAY).toISOString().slice(0, 10);
 export const diffDays = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / DAY);
 export const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+/** 時刻つきの値を、日本時間の日付にする */
+export const jstDay = (t: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date(t));
 export const dow = (d: string) => new Date(toMs(d)).getUTCDay();
 export const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 

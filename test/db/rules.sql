@@ -30,9 +30,11 @@ select public.create_trip(:t1,:fam,'金沢','石川','2027-01-09','2027-01-11');
 select public.create_trip(:t2,:fri,'友人の旅行');
 select pg_temp.ok('作り直しで2つにならない', (select count(*) from public.trips)=2);
 select public.create_invite(:fam) as inv \gset
-select public.create_invite(:fri) as inv2 \gset
+select public.create_invite(:fri,' 友だち ') as inv2 \gset
+select pg_temp.ok('招待に名前をつけ、直せる', (select label from public.invites where token=:'inv2')='友だち' and pg_temp.hits($$update public.invites set label='けん' where label='友だち'$$)=1);
+select pg_temp.ok('招待の期限は書き換えられない', pg_temp.denied($$update public.invites set expires_at=now()+interval '1 year'$$));
 select pg_temp.act(:b);
-select pg_temp.ok('招待されていない人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.invites)=0 and (select count(*) from public.teams)=0 and (select count(*) from public.team_members)=0);
+select pg_temp.ok('招待されていない人には見えない', (select count(*) from public.trips)=0 and (select count(*) from public.invites)=0 and pg_temp.hits($$update public.invites set label='x'$$)=0 and (select count(*) from public.teams)=0 and (select count(*) from public.team_members)=0);
 select pg_temp.ok('招待で入れる', public.redeem_invite(:'inv')=:fam::uuid);
 select pg_temp.ok('入った後は同じリンクで開ける', public.redeem_invite(:'inv')=:fam::uuid);
 select pg_temp.act(:c);

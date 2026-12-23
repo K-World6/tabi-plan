@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { openInBrowser } from "#entry";
 import { CONTACT_URL, OPERATOR } from "../config";
-import { teamMembers } from "../lib/logic";
+import { openInvites, teamMembers } from "../lib/logic";
 import { api, run as call, set, toast, useStore } from "../lib/store";
 import type { AdminProfile } from "../lib/types";
 import { chooseTheme, themeId, THEMES, themeVars } from "../themes";
@@ -25,7 +25,7 @@ export function MyPage() {
       <main className="scroll" data-scroll>
         <div className="glass group"><Line text="表示名" value={s.myName} on={() => { setName(s.myName); setOpen("name"); }} /></div>
         {(s.data.teams.length > 0 || s.admin) && <><h2 className="sec">チーム</h2><div className="glass group">
-          {s.data.teams.map((t) => <Line key={t.id} text={t.name} value={`${teamMembers(s.data, t.id).length}人`} on={() => setTeamId(t.id)} />)}
+          {s.data.teams.map((t) => <Line key={t.id} text={t.name} value={`${teamMembers(s.data, t.id).length}人${((n) => (n ? `・招待中 ${n}人` : ""))(openInvites(s.data, t.id).filter((i) => !i.dead).length)}`} on={() => setTeamId(t.id)} />)}
           {s.admin && <Line text="チームを作る" on={() => setOpen("team")} />}</div></>}
         <h2 className="sec">テーマ</h2>
         <div className="glass themes" role="radiogroup" aria-label="テーマ">{Object.entries(THEMES).map(([id, t]) => (

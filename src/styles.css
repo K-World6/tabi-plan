@@ -239,6 +239,11 @@ textarea{resize:none;display:block}
 .cmp th{font-weight:500;text-align:left;color:var(--sub);font-size:12.5px}.cmp td{overflow-wrap:anywhere;vertical-align:top;padding-right:8px}
 .invite{display:flex;flex-direction:column;gap:9px}
 .url{padding:10px 12px;border-radius:11px;background:var(--soft);font-size:13px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.people-h{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--sub)}
+.waits{border-radius:14px;background:var(--soft)}
+.wait{width:100%;min-height:48px;padding:0 10px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-size:15.5px;overflow-wrap:anywhere}
+.wait+.wait{border-top:1px solid var(--line)}
+.wait>.sub:last-child{flex:none;display:flex;align-items:center;gap:6px;font-size:13px}.wait .dead{color:var(--acc)}
 .people{list-style:none;display:flex;flex-direction:column;gap:4px}
 .people li{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15.5px}
 .legal{display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.8}

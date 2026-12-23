@@ -56,6 +56,11 @@ export function tripStats(t: Trip, items: Item[], expenses: Expense[], now: stri
   return out;
 }
 
+/** まだ参加していない招待。期限切れは後ろ */
+export function openInvites(s: Snapshot, team: string, now = Date.now()) {
+  return s.invites.filter((i) => i.team_id === team && !i.used_at).map((i) => ({ ...i, dead: Date.parse(i.expires_at) <= now }))
+    .sort((a, b) => Number(a.dead) - Number(b.dead) || a.expires_at.localeCompare(b.expires_at));
+}
 /** 名前の並び。自分は最後に「自分」と出す */
 export const teamMembers = (s: Snapshot, team: string) => s.members.filter((m) => m.team_id === team).sort((a, b) => a.joined_at.localeCompare(b.joined_at) || (a.user_id < b.user_id ? -1 : 1));
 export function memberNames(s: Snapshot, team: string, me: string): string[] {

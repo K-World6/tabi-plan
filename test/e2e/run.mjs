@@ -42,7 +42,7 @@ try {
   await a.click(".days button >> nth=1"); assert.deepEqual(await names(a), ["駅前の宿"]); await a.click(".days button >> nth=0"); ok("2泊分がまとめて入る");
   await a.click("[aria-label=並べ替え]"); await a.click("[aria-label='兼六園を上へ']"); await a.waitForFunction(() => document.querySelector(".item strong").textContent === "兼六園"); await a.click("text=並べ替えを終える"); ok("並べ替えられる");
   sql("with t as (insert into teams(name) values('別チーム') returning id) insert into trips(title,team_id) select '別の人の旅行', id from t");
-  await a.click(".btn.glass:has-text('招待')"); await a.click("text=招待リンクを作る"); const link = await a.textContent(".url"); await a.click("[aria-label=閉じる]");
+  await a.click(".btn.glass:has-text('招待')"); await a.click("text=メンバーを招待"); await field(a, "招待する人の名前(自分用の目印)").fill("弟"); await a.click("text=招待リンクを作る"); await a.waitForSelector(".sheet h2:has-text('弟への招待')"); const link = await a.textContent(".url"); await a.click("[aria-label=閉じる]"); await a.waitForSelector(".wait:has-text('弟') >> text=まで"); await a.click("[aria-label=閉じる]"); ok("招待した人が、名前と期限つきで招待中に出る");
   const q = "?invite=" + link.split("invite=")[1];
 
   const B = await user("Beni"), b = B.p;
@@ -95,7 +95,11 @@ try {
   flags.reject401 = 1; const E = await user("Emi"); await E.p.goto(URL0); await E.p.waitForSelector("text=招待制です"); assert.equal(await E.p.evaluate(() => localStorage.getItem("fake-logins")), "2"); ok("LINEの証明が切れていたら取り直す");
 
   // ── メンバーと退会 ──
-  await a.click(".btn.glass:has-text('招待')"); await a.click(".people .btn:has-text('外す')"); await a.click(".people .danger"); await a.waitForSelector(".people li >> nth=1", { state: "detached" }); await a.click("[aria-label=閉じる]");
+  await a.reload(); await a.click(".btn.glass:has-text('招待')"); await a.waitForSelector("text=招待名 弟"); assert.equal(await a.locator(".wait").count(), 0); ok("参加すると招待中から消え、参加中に出る");
+  await a.click("text=メンバーを招待"); await field(a, "招待する人の名前(自分用の目印)").fill("母"); await a.click("text=招待リンクを作る"); await a.waitForSelector(".url"); await field(a, "招待する人の名前(自分用の目印)").fill("おかあさん"); await a.click("text=名前を保存"); await a.waitForSelector(".sheet h2:has-text('おかあさん')"); await a.click("[aria-label=閉じる]");
+  sql("update invites set expires_at=now()-interval '1 day' where label='おかあさん'"); await a.reload(); await a.click(".btn.glass:has-text('招待')"); await a.click(".wait >> text=期限切れ"); await a.click("text=新しいリンクを作る"); await a.waitForSelector(".url"); assert.equal(sql("select count(*)||':'||bool_and(expires_at>now()) from invites where label='おかあさん'"), "1:true");
+  await a.click("text=招待を取り消す"); await a.click(".danger"); await a.waitForSelector(".people"); assert.equal(await a.locator(".wait").count(), 0); assert.equal(sql("select count(*) from invites where used_at is null"), "0"); ok("招待の名前を直し、期限切れを作り直し、取り消せる");
+  await a.click(".people .btn:has-text('外す')"); await a.click(".people .danger"); await a.waitForSelector(".people li >> nth=1", { state: "detached" }); await a.click("[aria-label=閉じる]");
   await sync(b); await b.waitForSelector("text=この旅行は見つかりません"); assert(!(await b.evaluate(() => localStorage.getItem("tabi-plan-cache"))).includes("兼六園")); ok("外された人の画面と端末から、旅行が消える");
   await b.goto(URL0 + "#/me"); await b.click("text=表示名"); await field(b, "ほかの").fill("べに"); await submit(b); assert.equal(sql("select count(*) from profiles where display_name='べに'"), "1"); ok("表示名を変えられる");
   await b.click("text=星降る夜"); await b.reload(); await b.waitForSelector("[aria-checked=true]:has-text('星降る夜')"); ok("選んだテーマが残る");
