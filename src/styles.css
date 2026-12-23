@@ -214,6 +214,8 @@ button.cell:disabled{cursor:default}
 .sheet-body:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .typing .sheet-foot{padding-bottom:8px}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.maps{padding-top:3px;display:flex;flex-direction:column;gap:5px}
+.map-btn{align-self:flex-start;max-width:100%}
 .field>span{font-size:12.5px;color:var(--sub)}
 input:not([type=checkbox]),select,textarea{width:100%;min-width:0;min-height:46px;padding:10px 12px;font-size:16px;line-height:1.4;border:1px solid transparent;border-radius:11px;background:var(--field);color:var(--ink);appearance:none;-webkit-appearance:none;text-align:left}
 :root{--field:rgba(255,255,255,.11)}
@@ -227,9 +229,9 @@ textarea{resize:none;display:block}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{min-height:44px;padding:0 13px;border-radius:12px;background:var(--soft);display:inline-flex;align-items:center;gap:5px;font-size:14px}
-.chips.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.chips.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .chips.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.chips:is(.five,.four) .chip{min-height:54px;padding:0;flex-direction:column;justify-content:center;gap:3px;font-size:12.5px}
+.chips:is(.six,.four) .chip{min-height:54px;padding:0;flex-direction:column;justify-content:center;gap:3px;font-size:12.5px}
 .chip[aria-pressed=true]{background:var(--acc);color:var(--accInk);font-weight:600}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
 .check input{width:22px;height:22px;margin:0;accent-color:var(--acc)}

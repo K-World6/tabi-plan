@@ -1,4 +1,4 @@
-export type Kind = "move" | "stay" | "spot" | "meal" | "todo" | "other";
+export type Kind = "move" | "stay" | "spot" | "onsen" | "meal" | "todo" | "other";
 export type Ride = "shinkansen" | "train" | "bus" | "plane" | "car" | "bike" | "ship";
 export type Category = "move" | "stay" | "meal" | "spot" | "other";
 

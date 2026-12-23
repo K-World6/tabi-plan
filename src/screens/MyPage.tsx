@@ -5,6 +5,7 @@ import { openInvites, teamMembers } from "../lib/logic";
 import { api, run as call, set, toast, useStore } from "../lib/store";
 import type { AdminProfile } from "../lib/types";
 import { chooseTheme, themeId, THEMES, themeVars } from "../themes";
+import { Ext } from "../ui/ext";
 import { Icon } from "../ui/icon";
 import { homeHref, inLine } from "../ui/home";
 import { DangerButton, ErrorLine, Field, Sheet, useBusy } from "../ui/sheet";
@@ -35,7 +36,7 @@ export function MyPage() {
         {s.admin && <><h2 className="sec">管理</h2><div className="glass group"><Line text="利用者の一覧" on={() => { setOpen("admin"); void load(); }} /></div></>}
         <h2 className="sec">このアプリについて</h2>
         <div className="glass group">{inLine() && <Line text="ブラウザで開く" value="ホーム画面に追加できます" on={() => void openInBrowser()} />}<Line text="利用規約" on={() => setOpen("terms")} /><Line text="プライバシーポリシー" on={() => setOpen("privacy")} />
-          {CONTACT_URL && <a className="line-btn" href={CONTACT_URL} target="_blank" rel="noreferrer"><span>お問い合わせ</span><Icon n="fwd" s={17} /></a>}</div>
+          {CONTACT_URL && <Ext className="line-btn" href={CONTACT_URL}><span>お問い合わせ</span><Icon n="fwd" s={17} /></Ext>}</div>
         <ErrorLine text={open ? "" : b.error} />
         <DangerButton label="アカウントを削除" yes="削除する" busy={b.busy} ask="名前、マップの記録、「自分だけ」の費用が消えます。チームの旅行と共有の費用は、ほかのメンバーのために残ります。元に戻せません。"
           onYes={() => void b.run(() => api().deleteAccount())} />

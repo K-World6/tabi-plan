@@ -61,7 +61,7 @@ export function Chips<T extends string>({ label, value, options, onPick }: {
 }) {
   return (
     <div className="field" role="group" aria-label={label}><span>{label}</span>
-      <div className={"chips" + (options[0].icon ? (options.length === 5 ? " five" : " four") : "")}>{options.map((o) => (
+      <div className={"chips" + (options[0].icon ? (options.length === 6 ? " six" : " four") : "")}>{options.map((o) => (
         <button type="button" key={o.v} className="chip" aria-pressed={o.v === value} onClick={() => onPick(o.v)}>{o.icon}{o.text}</button>
       ))}</div>
     </div>

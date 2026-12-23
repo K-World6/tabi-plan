@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { inviteIn } from "../../src/lib/auth";
 import { addDays, isHoliday, isUrl, range, wd } from "../../src/lib/dates";
-import { countdown, itineraryText, moveSort, sortFor, splitTrips, tripStats } from "../../src/lib/logic";
+import { countdown, itineraryText, mapQuery, moveSort, sortFor, splitTrips, tripStats } from "../../src/lib/logic";
 import { ConflictError, get, GoneError, save, set, setBackend, setPersist } from "../../src/lib/store";
 import { EMPTY, type Backend, type Item, type Trip } from "../../src/lib/types";
 
@@ -69,4 +69,11 @@ test("しおりの文章に乗り物を添える", () => {
   const mv = (o: Partial<Item>) => itineraryText(trip(), { ...EMPTY, items: [item({ kind: "move", ...o })] }, "a");
   expect(mv({ title: "東京 → 金沢", ride: "shinkansen" })).toContain("東京 → 金沢 (新幹線)");
   expect(mv({ title: "空港バス", ride: "bus" })).not.toContain("(バス)");
+});
+test("地図で探す言葉", () => {
+  const q = (kind: Item["kind"], title: string, place: string) => mapQuery({ kind, title, place });
+  expect(q("stay", "駅前ホテル", "金沢")).toBe("駅前ホテル 金沢");
+  expect(q("spot", "昼の散歩", "長町武家屋敷跡")).toBe("長町武家屋敷跡");
+  expect(q("onsen", "道後温泉", "")).toBe("道後温泉");
+  expect(q("move", "東京 → 金沢", "")).toBe(""); expect(q("move", "東京 → 金沢", "東京駅")).toBe("東京駅");
 });

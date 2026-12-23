@@ -53,7 +53,7 @@ export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string
 }
 
 export function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?: (d: -1 | 1) => void }) {
-  const note = i.note.split("\n")[0] || (i.title ? i.place : "");
+  const note = [i.title && i.place !== i.title && i.place, i.note.split("\n")[0]].filter(Boolean).join("　");
   const inner = <>
     {i.day && <span className="time">{i.start_time ? <b>{i.start_time.replace(/^0/, "")}</b> : i.kind === "stay" ? <b>泊</b> : null}{i.end_time && <small>{i.end_time.replace(/^0/, "")}</small>}</span>}
     <span className={"kind " + (i.kind === "move" || i.kind === "stay" ? "hot" : "")}><Icon n={itemIcon(i)} s={19} /><span className="sr">{itemLabel(i)}</span></span>

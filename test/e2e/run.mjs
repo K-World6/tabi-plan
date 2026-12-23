@@ -112,6 +112,9 @@ try {
   await a.click("text=家族の旅"); await a.click(".title"); await a.click(".chip:has-text('別チーム')"); await a.waitForSelector("text=今のチームだけの人は見られなくなります"); await submit(a); assert.equal(sql("select t.name from trips join teams t on t.id=team_id where title='家族の旅'"), "別チーム"); ok("旅行を別のチームへ移せる");
   await a.goto(URL0 + "#/me"); await a.click(".line-btn:has-text('別チーム')"); await a.waitForSelector("text=このチームは削除できません"); await a.click("text=チームの名前を変える"); await field(a, "チームの名前").fill("友人"); await a.click(".sheet-foot button"); await a.waitForSelector(".sheet h2:has-text('友人')"); await a.click("[aria-label=閉じる]");
   await a.click(".line-btn:has-text('家族')"); await a.click("text=チームを削除"); await a.click(".danger"); await a.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select string_agg(name,',') from teams"), "友人"); ok("チームの名前を変え、空のチームを消せる");
+  // ── 地図(ブラウザ) ──
+  await a.route("https://www.google.com/**", (r) => r.abort()); await a.context().route("https://www.google.com/**", (r) => r.fulfill({ body: "map" }));
+  await a.goto(URL0); await a.click(".trip:has-text('家族の旅')"); await a.click(".nav >> text=行きたい場所"); await a.click("text=/^追加$/"); await a.fill("[placeholder=施設の名前か住所]", "兼六園"); const [mp] = await Promise.all([a.waitForEvent("popup"), a.click("text=「兼六園」を地図で開く")]); await mp.waitForURL(/google\.com\/maps\/search/); assert(mp.url().includes(encodeURIComponent("兼六園"))); await mp.close(); await a.bringToFront(); await a.reload(); // 見本のブラウザでは、別の画面を開いた後に描画が止まるため ok("ブラウザでは、新しい画面で地図が開く");
   // ── しおり ──
   const tid = sql("update trips set start_date='2027-02-01', end_date='2027-02-07' where title='家族の旅' returning id").split("\n")[0];
   const fill = (from, to) => sql(`insert into trip_items(trip_id,kind,day,start_time,end_time,title,note,sort) select '${tid}','spot',date '2027-02-01'+d,make_time(8+n,0,0),make_time(8+n,45,0),'名所と博物館めぐり'||n,'メモ',n from generate_series(0,6) d, generate_series(${from},${to}) n`);
@@ -125,7 +128,9 @@ try {
   await L.c.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) Safari Line/15.0" }));
   await l.goto(URL0); await l.waitForSelector("text=招待制です"); sql("update profiles set approved=true where display_name='Lin'"); await l.reload(); await l.waitForSelector("text=まだどのチームにも入っていません"); sql("insert into team_members(team_id,user_id) select t.id,p.user_id from teams t, profiles p where p.display_name='Lin'; delete from trips"); await l.reload();
   await l.click("text=最初の旅行を作る"); await field(l, "旅行の名前").fill("冬の旅"); await field(l, "行き先").fill("石川、福井"); await l.waitForSelector("text=マップでの都道府県: 石川、福井");
-  await field(l, "開始日").fill("2027-01-09"); await field(l, "終了日").fill("2027-01-11"); await submit(l); await l.click("[aria-label=戻る]");
+  await field(l, "開始日").fill("2027-01-09"); await field(l, "終了日").fill("2027-01-11"); await submit(l); 
+  await l.click("text=予定を追加"); await field(l, "名前").fill("駅前ホテル"); await l.fill("[placeholder=施設の名前か住所]", "金沢"); assert.equal(await l.getAttribute("a:has-text('「駅前ホテル 金沢」を地図で開く')", "href"), "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("駅前ホテル 金沢")); await submit(l); await l.waitForSelector(".item >> text=金沢"); ok("保存する前でも、入れた場所と名前で地図を開ける");
+  await l.click("[aria-label=戻る]");
   await l.click(".openbar .btn"); await l.waitForFunction(() => localStorage.getItem("fake-opened")); assert.equal(await l.evaluate(() => localStorage.getItem("fake-opened")), "true " + URL0); ok("LINEの中から、外のブラウザで開ける");
   await l.click("[aria-label=この案内を閉じる]"); await l.reload(); await l.waitForSelector(".trip"); assert.equal(await l.locator(".openbar").count(), 0); await l.goto(URL0 + "#/me"); await l.waitForSelector("text=ホーム画面に追加できます"); await l.click("[aria-label=戻る]"); ok("案内を閉じても、マイページから開ける");
   await l.click(".nav >> text=カレンダー"); await l.waitForSelector(".band >> text=冬の旅"); await l.click("[data-ym='2027-01'] [aria-label='1/10 日']"); await l.click("text=この日の行程を開く"); assert.match(await l.textContent(".days [aria-pressed=true]"), /1\/10/); await l.click("[aria-label=戻る]"); await l.waitForSelector(".month"); ok("カレンダーの日から、その日の行程が開き、カレンダーへ戻る");

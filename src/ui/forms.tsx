@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { addDays, isUrl, md, range, today, wd } from "../lib/dates";
-import { CATEGORY, KIND, RIDE, dayItems, inRange, nameOf, sortFor, tripDays, tripItems, yen } from "../lib/logic";
+import { CATEGORY, KIND, mapQuery, RIDE, dayItems, inRange, nameOf, sortFor, tripDays, tripItems, yen } from "../lib/logic";
 import { ConflictError, get, insert, run as call, save, toast } from "../lib/store";
 import { PREFS } from "../lib/japan";
 import { prefsOf } from "../lib/prefs";
 import type { Category, Expense, Item, Kind, Ride, Rows, Table, Trip } from "../lib/types";
+import { Ext, MapLinks } from "./ext";
 import { Icon } from "./icon";
 import { Chips, DangerButton, ErrorLine, Field, Sheet, useBusy } from "./sheet";
 
@@ -132,7 +133,7 @@ export function TripForm({ trip, close, created }: { trip: Trip | null; close: (
 }
 
 // ── 予定 ──
-const HINT: Partial<Record<Kind, string>> = { move: "東京 → 金沢", stay: "駅前のホテル", spot: "兼六園", meal: "市場で海鮮丼" };
+const HINT: Partial<Record<Kind, string>> = { move: "東京 → 金沢", stay: "駅前のホテル", spot: "兼六園", onsen: "道後温泉", meal: "市場で海鮮丼" };
 const NOTE: Partial<Record<Kind, string>> = { move: "新幹線 7号車 など", stay: "チェックインの時刻など" };
 export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | null; day: string | null; close: () => void }) {
   const init = { kind: (item?.kind ?? "spot") as Kind, ride: item?.ride ?? null, title: item?.title ?? "", day: item ? item.day : day, start_time: item?.start_time ?? null, end_time: item?.end_time ?? null,
@@ -144,7 +145,7 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
   const all = tripItems(get().data, trip.id);
   const days = tripDays(trip, all);
   if (v.day && !days.includes(v.day)) days.push(v.day);
-  const todo = v.kind === "todo";
+  const todo = v.kind === "todo", find = mapQuery(v);
   const end = trip.end_date ?? trip.start_date;
   const rest = v.day && end ? range(v.day, end).length - 1 : 0; // その日から何泊できるか
   const submit = () => {
@@ -171,11 +172,7 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
     <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <Sheet title={todo ? "やること" : item ? "予定の編集" : v.day ? "予定を追加" : "行きたい場所を追加"} onClose={close} dirty={Object.keys(diff(first, v)).length > 0} foot={!s.clashing && <SaveBtn b={s} text={item ? "保存" : "追加"} />}>
         {s.view}
-        {item && (item.place || isUrl(item.url)) && <div className="row wrap">
-          {item.place && <a className="btn quiet" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item.place)}><Icon n="map" s={17} />地図で開く</a>}
-          {isUrl(item.url) && <a className="btn quiet" target="_blank" rel="noreferrer" href={item.url}><Icon n="link" s={17} />リンクを開く</a>}
-        </div>}
-        {!todo && <Chips label="種類" value={v.kind} onPick={(kind) => up({ kind })} options={(["move", "stay", "spot", "meal", "other"] as Kind[]).map((k) => ({ v: k, text: KIND[k], icon: <Icon n={k as "move"} s={17} /> }))} />}
+        {!todo && <Chips label="種類" value={v.kind} onPick={(kind) => up({ kind })} options={(["move", "stay", "spot", "onsen", "meal", "other"] as Kind[]).map((k) => ({ v: k, text: KIND[k], icon: <Icon n={k as "move"} s={17} /> }))} />}
         {v.kind === "move" && <Chips label="乗り物" value={v.ride ?? ""} onPick={(r) => up({ ride: r === v.ride ? null : (r as Ride) })} options={(Object.keys(RIDE) as Ride[]).map((k) => ({ v: k as string, text: RIDE[k], icon: <Icon n={k} s={19} /> }))} />}
         <Field label={todo ? "内容" : v.kind === "move" ? "どこから どこへ" : "名前"}><input value={v.title} maxLength={120} placeholder={HINT[v.kind]} onChange={(e) => up({ title: e.target.value })} /></Field>
         {!todo && <>
@@ -193,8 +190,10 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
         </>}
         <Field label="メモ"><textarea rows={2} maxLength={2000} placeholder={NOTE[v.kind]} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>
         {!todo && <>
-          <Field label="場所(地図で開けます)"><input value={v.place} maxLength={200} onChange={(e) => up({ place: e.target.value })} /></Field>
+          <div className="field"><Field label="場所"><input value={v.place} maxLength={200} placeholder="施設の名前か住所" onChange={(e) => up({ place: e.target.value })} /></Field>
+            {find && <MapLinks q={find} />}</div>
           <Field label="リンク"><input type="url" inputMode="url" value={v.url} maxLength={1000} placeholder="https://" onChange={(e) => up({ url: e.target.value })} /></Field>
+          {isUrl(v.url) && <Ext className="btn quiet center" href={v.url.trim()}><Icon n="link" s={17} />リンクを開く</Ext>}
         </>}
         <ErrorLine text={s.error} />
         {item && <DangerButton label="削除" ask="全員の画面から消えます。" yes="削除する" busy={s.busy} onYes={() => void s.put(s.base ?? item, { deleted_at: new Date().toISOString() })} />}

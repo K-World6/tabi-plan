@@ -1,11 +1,18 @@
 import { addDays, diffDays, md, range, wd } from "./dates";
 import type { Category, Expense, Item, Kind, Profile, Ride, Snapshot, Trip } from "./types";
 
-export const KIND: Record<Kind, string> = { move: "移動", stay: "宿泊", spot: "観光", meal: "食事", other: "その他", todo: "やること" };
+export const KIND: Record<Kind, string> = { move: "移動", stay: "宿泊", spot: "観光", onsen: "温泉", meal: "食事", other: "その他", todo: "やること" };
 export const RIDE: Record<Ride, string> = { shinkansen: "新幹線", train: "電車", bus: "バス", plane: "飛行機", car: "車", bike: "自転車", ship: "船" };
 /** 予定のアイコンと、その読み上げ。移動は選んだ乗り物になる */
 export const itemIcon = (i: Item) => (i.kind === "todo" ? "check" : i.kind === "move" && i.ride ? i.ride : i.kind);
 export const itemLabel = (i: Item) => (i.kind === "move" && i.ride ? RIDE[i.ride] : KIND[i.kind]);
+/** 地図で探す言葉。場所がなければ名前で探す。「金沢」のような短い地名だけなら、名前も足して絞る */
+export function mapQuery(v: { kind: Kind; title: string; place: string }): string {
+  const t = v.title.trim(), p = v.place.trim();
+  if (!p) return v.kind === "move" || v.kind === "todo" ? "" : t;
+  return p.length <= 4 && t && !t.includes(p) && v.kind !== "move" ? `${t} ${p}` : p;
+}
+export const mapUrl = (q: string) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
 export const CATEGORY: Record<Category, string> = { move: "移動", stay: "宿泊", meal: "食事", spot: "観光", other: "その他" };
 export const yen = (n: number) => "¥" + n.toLocaleString("ja-JP");
 
