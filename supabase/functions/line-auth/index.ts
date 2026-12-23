@@ -2,6 +2,9 @@
 // LINE(LIFF)のIDトークンを検証し、Supabaseのログイン用トークンを返す。
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// LINEのチャネルID。LIFF IDの「-」より前と同じ番号で、秘密の値ではない。LIFF IDを変える時は一緒に変える
+const LINE_CHANNEL_ID = "2013389933";
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -21,8 +24,7 @@ function serverKey(): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const channelId = Deno.env.get("LINE_CHANNEL_ID");
-    if (!channelId) return json({ error: "LINE_CHANNEL_ID が設定されていません" }, 500);
+    const channelId = Deno.env.get("LINE_CHANNEL_ID") || LINE_CHANNEL_ID;
     const { idToken } = await req.json();
     if (!idToken) return json({ error: "IDトークンがありません" }, 400);
 

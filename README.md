@@ -21,7 +21,7 @@ npm test        # 日付、並び順、同時編集の合わせ方
 ## 設定
 
 ページに出してよい値だけを `.env.production` に書く。Supabase の Secret key や LINE のチャネルシークレットは、リポジトリに書かない。
-Edge Function には `LINE_CHANNEL_ID`(LIFF ID と同じチャネルの番号)を Secrets で渡し、「Verify JWT」はオフにする。本人確認は関数の中で行う。
+LIFF ID を変える時は、`supabase/functions/line-auth/index.ts` の `LINE_CHANNEL_ID`(LIFF ID の「-」より前と同じ番号)も一緒に変える。
 
 最初の管理者は、一度ログインした後に SQL Editor で決める。
 
