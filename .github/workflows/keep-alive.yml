@@ -1,0 +1,14 @@
+# Supabase の無料プランは7日ほど使われないと止まるため、毎日1回問い合わせる
+name: 休止防止
+on:
+  schedule: [{ cron: "17 18 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . ./.env.production
+          curl -fsS --retry 3 -H "apikey: $VITE_SUPABASE_KEY" "$VITE_SUPABASE_URL/rest/v1/trips?select=id&limit=1"

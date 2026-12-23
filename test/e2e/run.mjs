@@ -1,0 +1,110 @@
+// 2人の利用者で、ログインから同時編集・オフラインまでを通して確かめる
+// 前もって: test/db/run.sh と同じ PostgreSQL、POSTGREST(実行ファイル)、vite build --mode e2e --outDir dist-e2e
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+process.env.PGHOST ??= "/tmp/tabi-pg"; process.env.PGPORT ??= "54329";
+const { serve, sql, log, flags, SECRET } = await import("./server.mjs");
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? "playwright");
+const REST = 54331, PORT = 54330, URL0 = `http://localhost:${PORT}/`;
+const pr = spawn(process.env.POSTGREST ?? "postgrest", [], { stdio: "ignore", env: { ...process.env, PGRST_DB_URI: `postgres://authenticator@127.0.0.1:${process.env.PGPORT}/tabi_e2e`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: SECRET, PGRST_SERVER_PORT: String(REST) } });
+const srv = await serve(PORT, REST, new URL("../../dist-e2e", import.meta.url).pathname);
+for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${REST}/`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+const br = await chromium.launch();
+const errors = [];
+let step = "";
+const ok = (s) => { step = s; console.log("ok", s); };
+async function user(who, extra = {}) {
+  const c = await br.newContext({ viewport: { width: 390, height: 844 }, locale: "ja-JP" });
+  await c.route(/fonts\.g/, (r) => r.abort());
+  await c.addInitScript(([w, e]) => { if (!localStorage.getItem("fake-who")) { localStorage.setItem("fake-who", w); for (const k in e) localStorage.setItem(k, e[k]); } }, [who, extra]);
+  const p = await c.newPage(); p.setDefaultTimeout(8000);
+  p.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));
+  return { c, p };
+}
+const sync = (p) => p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+const submit = async (p) => { await p.click(".sheet-foot button"); await p.waitForSelector(".sheet", { state: "detached" }); };
+const field = (p, l) => p.locator(".field", { hasText: l }).locator("input,textarea,select").first();
+try {
+  // ── ログインと招待 ──
+  const A = await user("Aki"), a = A.p;
+  await a.goto(URL0); await a.waitForSelector("text=招待制です"); ok("招待のない人は入れない");
+  sql("update profiles set approved=true,is_admin=true where display_name='Aki'");
+  await a.reload(); await a.waitForSelector("text=最初の旅行を作る"); ok("管理者にすると入れる");
+  assert(!new URL(a.url()).search); assert.equal(await a.evaluate(() => localStorage.getItem("fake-logins")), "1"); ok("ログイン後のURLが片づき、ログインは1回だけ");
+  await a.click("text=最初の旅行を作る"); await field(a, "旅行の名前").fill("金沢"); await field(a, "開始日").fill("2027-01-09"); await field(a, "終了日").fill("2027-01-11");
+  await submit(a); await a.waitForSelector(".days button >> nth=2"); ok("旅行を作れる");
+  await a.click("text=予定を追加"); await a.click(".chip:has-text('宿泊')"); await field(a, "名前").fill("駅前の宿"); await field(a, "泊数").selectOption("2"); await submit(a);
+  await a.click("text=予定を追加"); await field(a, "名前").fill("兼六園"); await field(a, "開始").fill("10:30"); await submit(a);
+  await a.click("text=予定を追加"); await a.click(".chip:has-text('移動')"); await field(a, "どこから").fill("東京 → 金沢"); await field(a, "出発").fill("07:20"); await submit(a);
+  const names = (p) => p.locator(".item strong").allTextContents();
+  assert.deepEqual(await names(a), ["東京 → 金沢", "兼六園", "駅前の宿"]); ok("時刻順に並び、宿は最後に来る");
+  await a.click(".days button >> nth=1"); assert.deepEqual(await names(a), ["駅前の宿"]); await a.click(".days button >> nth=0"); ok("2泊分がまとめて入る");
+  await a.click("[aria-label=並べ替え]"); await a.click("[aria-label='兼六園を上へ']"); await a.waitForFunction(() => document.querySelector(".item strong").textContent === "兼六園"); await a.click("text=並べ替えを終える"); ok("並べ替えられる");
+  sql("insert into trips(title) values('別の人の旅行')");
+  await a.click(".btn.glass:has-text('招待')"); await a.click("text=招待リンクを作る"); const link = await a.textContent(".url"); await a.click("[aria-label=閉じる]");
+  const q = "?invite=" + link.split("invite=")[1];
+
+  const B = await user("Beni"), b = B.p;
+  await b.goto(URL0 + "?liff.state=" + encodeURIComponent(q)); await b.waitForSelector(".days"); assert.equal(await b.textContent(".title .brush"), "金沢"); ok("招待リンクからログインして、その旅行が開く");
+  const C = await user("Chika"), c = C.p;
+  await c.goto(URL0 + q); await c.waitForSelector("text=招待制です"); ok("使用済みの招待では入れない");
+  await b.goto(URL0 + "#/"); await b.waitForSelector(".trip"); assert.equal(await b.locator(".trip").count(), 1); ok("招待された旅行だけが見える");
+  await b.click(".trip");
+
+  // ── 同時編集 ──
+  await sync(a); await a.waitForSelector("text=Beni");
+  await a.click("text=兼六園"); await b.click("text=兼六園");
+  await field(a, "メモ").fill("Aのメモ"); await field(b, "地図で").fill("Bの場所"); await submit(a); await submit(b);
+  assert.equal(sql("select note||'/'||place from trip_items where title='兼六園'"), "Aのメモ/Bの場所"); ok("同じ予定の別の項目を同時に直しても、両方残る");
+  await sync(a); await sync(b); await a.waitForTimeout(500);
+  await a.click("text=兼六園"); await b.click("text=兼六園");
+  await field(a, "メモ").fill("Aの2回目"); await field(b, "メモ").fill("Bの2回目"); await submit(a);
+  await b.click(".sheet-foot button"); await b.waitForSelector("text=Akiが先に直していました"); assert.equal(sql("select note from trip_items where title='兼六園'"), "Aの2回目"); ok("同じ項目が重なると、黙って消さずに知らせる");
+  await b.screenshot({ path: "/tmp/shots-conflict.png" });
+  await b.click("text=この入力で保存"); await b.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select note from trip_items where title='兼六園'"), "Bの2回目"); ok("選んだ方が残る");
+  await Promise.all([a, b].map(async (p, i) => { await p.click("text=予定を追加"); await field(p, "名前").fill("同時" + i); await submit(p); }));
+  assert.equal(sql("select count(*) from trip_items where title like '同時%'"), "2"); ok("2人が同時に追加しても、両方残る");
+
+  // ── 費用 ──
+  await b.click(".nav a >> nth=3"); await b.click("text=費用を追加"); await field(b, "金額").fill("１２,３００"); await field(b, "内容").fill("夕食"); await submit(b);
+  await b.click("text=費用を追加"); await field(b, "金額").fill("5000"); await field(b, "内容").fill("ひみつの買い物"); await b.click("text=自分だけに見せる"); await submit(b);
+  assert.equal(await b.textContent(".total b"), "¥12,300");
+  log.length = 0; await a.click(".nav a >> nth=3"); await sync(a); await a.waitForSelector("text=夕食"); assert.equal(await a.locator("text=ひみつ").count(), 0);
+  const aid = sql("select user_id from profiles where display_name='Aki'"); const seen = log.filter((l) => l.user === aid && l.path.includes("expenses"));
+  assert(seen.length > 0 && seen.every((l) => !l.body.includes("ひみつ") && !l.body.includes("5000"))); ok("「自分だけ」の費用は、他の人の画面にも通信内容にも出ない");
+
+  // ── やること・行きたい場所 ──
+  await a.click(".nav a >> nth=2"); await a.fill(".quick input", "傘"); await a.click(".quick button"); await a.click(".tick"); await a.waitForFunction(() => document.querySelector(".tick").getAttribute("aria-checked") === "true");
+  await a.waitForTimeout(300); assert.equal(sql("select done from trip_items where title='傘'"), "t"); ok("やることに印を付けられる");
+  await a.click(".nav a >> nth=1"); await a.click(".acts .btn"); await field(a, "名前").fill("寿司"); await submit(a); await a.click("text=寿司"); await field(a, "日付").selectOption("2027-01-10"); await submit(a);
+  assert.equal(await a.locator("text=寿司").count(), 0); await a.click(".nav a >> nth=0"); await a.click(".days button >> nth=1"); assert.deepEqual(await names(a), ["寿司", "駅前の宿"]); ok("行きたい場所に日付を付けると行程に入る");
+
+  // ── 日程の変更 ──
+  await a.click(".title"); await field(a, "開始日").fill("2027-01-16"); await field(a, "終了日").fill("2027-01-18"); await submit(a); await a.waitForFunction(() => document.querySelectorAll(".days button").length === 3);
+  await a.waitForTimeout(1200); assert.equal(sql("select string_agg(distinct day::text,',') from trip_items where day is not null"), "2027-01-16,2027-01-17"); ok("日程をずらすと、予定も一緒に動く");
+
+  // ── 通信が切れた時 ──
+  await sync(b); await b.waitForTimeout(500); await b.evaluate(() => navigator.serviceWorker.ready); await b.reload(); await b.waitForSelector(".total"); await b.waitForTimeout(800);
+  await B.c.setOffline(true); await b.goto(URL0 + "#/"); await b.reload(); await b.waitForSelector(".trip"); await b.waitForSelector("text=オフラインです"); await b.click(".trip"); await b.waitForSelector("text=兼六園"); ok("電波がなくても、最後に見た行程が開く");
+  await b.click("text=予定を追加"); await field(b, "名前").fill("圏外で入力"); await b.click(".sheet-foot button"); await b.waitForSelector(".error:has-text('保存できませんでした')"); assert.equal(await field(b, "名前").inputValue(), "圏外で入力"); ok("保存できない時は知らせ、入力は消えない");
+  await B.c.setOffline(false); await b.click(".sheet-foot button"); await b.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select count(*) from trip_items where title='圏外で入力'"), "1"); ok("つながったら、そのまま保存できる");
+
+  // ── ログインの不具合対策 ──
+  const D = await user("Dai", { "fake-refuse": "1" }); await D.p.goto(URL0); await D.p.waitForSelector("text=ログインを繰り返しています"); assert.equal(await D.p.evaluate(() => localStorage.getItem("fake-logins")), "3"); ok("ログインが無限に繰り返されない");
+  flags.reject401 = 1; const E = await user("Emi"); await E.p.goto(URL0); await E.p.waitForSelector("text=招待制です"); assert.equal(await E.p.evaluate(() => localStorage.getItem("fake-logins")), "2"); ok("LINEの証明が切れていたら取り直す");
+
+  // ── メンバーと退会 ──
+  await a.click(".btn.glass:has-text('招待')"); await a.click(".people .btn:has-text('外す')"); await a.click(".people .danger"); await a.waitForSelector(".people li >> nth=1", { state: "detached" }); await a.click("[aria-label=閉じる]");
+  await sync(b); await b.waitForSelector("text=この旅行は見つかりません"); assert(!(await b.evaluate(() => localStorage.getItem("tabi-plan-cache"))).includes("兼六園")); ok("外された人の画面と端末から、旅行が消える");
+  await b.goto(URL0 + "#/me"); await b.click("text=表示名"); await field(b, "ほかの").fill("べに"); await submit(b); assert.equal(sql("select count(*) from profiles where display_name='べに'"), "1"); ok("表示名を変えられる");
+  await b.click("text=星降る夜"); await b.reload(); await b.waitForSelector("[aria-checked=true]:has-text('星降る夜')"); ok("選んだテーマが残る");
+  await b.click("text=アカウントを削除"); await b.click(".danger"); await b.waitForSelector("text=アカウントを削除しました"); assert.equal(sql("select count(*) from auth.users where email='Beni@x'"), "0"); assert.equal(await b.evaluate(() => localStorage.getItem("tabi-plan-cache")), null); ok("アカウントを削除できる");
+  await a.click(".title"); await a.click("text=旅行を削除"); await a.click(".danger"); await a.waitForSelector("text=まだ旅行がありません"); ok("作成者は旅行を削除できる");
+  assert.deepEqual(errors, []); ok("画面のエラーなし");
+} catch (e) {
+  console.log("NG 「" + step + "」の次:", e.message.split("\n").slice(0, 12).join("\n"));
+  for (const [i, c] of br.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `/tmp/ng-${i}.png` }).catch(() => {});
+  if (errors.length) console.log(errors);
+  process.exitCode = 1;
+} finally { await br.close(); srv.close(); pr.kill(); }

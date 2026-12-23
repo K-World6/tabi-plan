@@ -1,0 +1,97 @@
+import type { AdminProfile, Backend, Category, Expense, Item, Kind, Member, Rows, Table, Trip } from "./types";
+
+export const ME = "me";
+const people: Record<string, string> = { me: "はる", mi: "みさき", ke: "けんた", ha: "母", chi: "父", yu: "ゆうと" };
+let n = 0;
+const stamp = () => new Date(Date.UTC(2026, 11, 23) + ++n).toISOString();
+
+/** 見本のデータだけで動く保存先。閉じると元に戻る */
+export function demoBackend(): Backend {
+  const trips: Trip[] = [], members: Member[] = [], items: Item[] = [], expenses: Expense[] = [];
+  const names = { ...people };
+  const trip = (id: string, title: string, destination: string, s: string | null, e: string | null, who: string[]) => {
+    trips.push({ id, title, destination, start_date: s, end_date: e, note: "", updated_at: stamp() });
+    who.forEach((u, i) => members.push({ trip_id: id, user_id: u, role: u === ME ? "owner" : "member", joined_at: String(i) }));
+  };
+  const item = (t: string, kind: Kind, day: string | null, time: string, title: string, note = "", place = "") => {
+    const [a, b] = time.split("-");
+    items.push({ id: "i" + ++n, trip_id: t, kind, day, start_time: a || null, end_time: b || null, title, note, place, url: "", done: false,
+      sort: n * 1024, updated_by: "mi", updated_at: stamp(), deleted_at: null });
+  };
+  const cost = (t: string, category: Category, title: string, amount: number, by: string, on: string | null, priv = false) =>
+    expenses.push({ id: "e" + ++n, trip_id: t, category, title, amount, paid_by: by, paid_on: on, private: priv, created_by: by,
+      updated_by: by, updated_at: stamp(), deleted_at: null });
+
+  trip("k", "金沢と加賀温泉", "石川県", "2027-01-09", "2027-01-11", ["mi", "ke", "ha", "me"]);
+  const [d1, d2, d3] = ["2027-01-09", "2027-01-10", "2027-01-11"];
+  item("k", "move", d1, "07:20-09:50", "東京 → 金沢", "北陸新幹線 かがやき 7号車");
+  item("k", "spot", d1, "10:30-12:00", "兼六園", "雪吊りを見る", "兼六園");
+  item("k", "meal", d1, "12:15", "近江町市場で海鮮丼", "混んでいたら先に美術館へ", "近江町市場");
+  item("k", "spot", d1, "14:00-16:00", "金沢21世紀美術館", "けんたが予約済み", "金沢21世紀美術館");
+  item("k", "meal", d1, "18:30", "ひがし茶屋街で夕食", "店は「行きたい場所」から選ぶ");
+  item("k", "stay", d1, "", "金沢駅前のホテル", "15時から入れる 2部屋");
+  item("k", "spot", d2, "09:30-11:00", "長町武家屋敷跡を散歩", "荷物はホテルに預ける");
+  item("k", "meal", d2, "11:30", "金沢おでん", "みさきが店を探し中");
+  item("k", "move", d2, "13:30-13:50", "金沢 → 加賀温泉", "北陸新幹線 自由席");
+  item("k", "stay", d2, "", "山代温泉の旅館", "夕食は18時半 送迎あり");
+  item("k", "spot", d3, "10:00-11:30", "那谷寺", "宿からタクシー", "那谷寺");
+  item("k", "meal", d3, "12:30", "加賀温泉駅の近くで昼食", "店は未定");
+  item("k", "move", d3, "14:30-17:40", "加賀温泉 → 東京", "北陸新幹線 指定席4枚");
+  item("k", "meal", null, "", "のどぐろの店", "ひがし茶屋街の近く");
+  item("k", "spot", null, "", "金箔貼りの体験", "1時間くらい");
+  item("k", "spot", null, "", "妙立寺", "見学は予約が必要");
+  for (const t of ["新幹線の指定席を受け取る", "旅館に夕食の人数を連絡", "カイロと折りたたみ傘", "モバイルバッテリー"]) item("k", "todo", null, "", t);
+  items[items.length - 4].done = true;
+  cost("k", "move", "新幹線 行き 4人分", 56720, "me", "2026-12-10");
+  cost("k", "stay", "金沢駅前のホテル", 29680, "mi", "2026-12-12");
+  cost("k", "other", "おみやげ代の予算", 5000, "me", null, true);
+
+  trip("s", "春の京都", "京都府", "2027-03-27", "2027-03-28", ["mi", "me"]);
+  item("s", "move", "2027-03-27", "08:00-10:15", "東京 → 京都", "東海道新幹線");
+  cost("s", "move", "新幹線", 27800, "mi", "2026-12-20");
+  trip("o", "沖縄 家族旅行", "沖縄県", "2027-07-17", "2027-07-20", ["chi", "ha", "mi", "me"]);
+  for (const d of ["2027-07-17", "2027-07-18", "2027-07-19"]) item("o", "stay", d, "", "恩納村のホテル");
+  cost("o", "stay", "ホテル 前払い", 112000, "chi", "2026-12-18");
+  trip("h", "北海道ドライブ", "北海道", null, null, ["ke", "yu", "me"]);
+  for (const t of ["美瑛の丘", "小樽運河", "旭山動物園", "積丹ブルー", "札幌で味噌ラーメン", "富良野のラベンダー", "登別温泉", "函館の朝市"]) item("h", "spot", null, "", t);
+  trip("b", "箱根", "神奈川県", "2026-10-10", "2026-10-12", ["chi", "ha", "me"]);
+  item("b", "move", "2026-10-10", "09:00", "新宿 → 箱根湯本", "ロマンスカー");
+  for (const d of ["2026-10-10", "2026-10-11"]) item("b", "stay", d, "", "強羅の宿");
+  item("b", "move", "2026-10-12", "15:00", "箱根湯本 → 新宿");
+  cost("b", "stay", "宿 2泊", 94300, "chi", "2026-10-12");
+
+  const list = (t: Table) => ({ trips, trip_items: items, expenses })[t] as Rows[Table][];
+  const wait = () => new Promise((r) => setTimeout(r, 120));
+  return {
+    async loadAll() {
+      return structuredClone({ trips, members, profiles: Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name })),
+        items: items.filter((i) => !i.deleted_at), expenses: expenses.filter((e) => !e.deleted_at) });
+    },
+    async insert(table, row) {
+      await wait();
+      const base = table === "trip_items"
+        ? { day: null, start_time: null, end_time: null, title: "", place: "", url: "", note: "", done: false, sort: 0 }
+        : { category: "other", title: "", paid_on: null, paid_by: null, private: false, created_by: ME };
+      const r = { ...base, ...row, updated_by: ME, updated_at: stamp(), deleted_at: null } as unknown as Rows[typeof table];
+      list(table).push(r);
+      return structuredClone(r);
+    },
+    async update(table, id, patch, expected) {
+      await wait();
+      const r = list(table).find((x) => x.id === id);
+      if (!r || r.updated_at !== expected) return null;
+      Object.assign(r, patch, { updated_by: ME, updated_at: stamp() });
+      return structuredClone(r) as Rows[typeof table];
+    },
+    async fetchOne(table, id) { return structuredClone(list(table).find((x) => x.id === id) ?? null) as Rows[typeof table] | null; },
+    async createTrip(t) { trips.push({ ...t, note: "", updated_at: stamp() }); members.push({ trip_id: t.id, user_id: ME, role: "owner", joined_at: "0" }); },
+    async deleteTrip(id) { trips.splice(trips.findIndex((t) => t.id === id), 1); },
+    async createInvite() { return "mihon" + Math.random().toString(36).slice(2, 10); },
+    async removeMember(t, u) { members.splice(members.findIndex((m) => m.trip_id === t && m.user_id === u), 1); if (u === ME) trips.splice(trips.findIndex((x) => x.id === t), 1); },
+    async setName(name) { names.me = name; },
+    async listAllMembers(): Promise<AdminProfile[]> { return Object.entries(names).map(([user_id, display_name]) => ({ user_id, display_name, approved: true, blocked: false, is_admin: user_id === ME })); },
+    async setBlocked() { await wait(); },
+    async deleteAccount() { await wait(); },
+    async shareInvite() { return "cancelled"; },
+  };
+}
