@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
       disable: mode === "demo",
       registerType: "autoUpdate",
       manifest: {
-        name: "旅の予定", short_name: "旅の予定", lang: "ja", display: "standalone", start_url: "./", scope: "./",
+        name: "旅っぷ帳", short_name: "旅っぷ帳", lang: "ja", display: "standalone", start_url: "./", scope: "./",
         background_color: "#0c1729", theme_color: "#0c1729",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },

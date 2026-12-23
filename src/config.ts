@@ -1,5 +1,5 @@
 // ページに書いてよい値だけを置く。秘密の鍵はここにもリポジトリにも書かない
-export const APP_NAME = "旅の予定"; // 仮。正式な名前が決まったら変える
+export const APP_NAME = "旅っぷ帳";
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? "";
 export const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_KEY ?? "";
 export const LIFF_ID: string = import.meta.env.VITE_LIFF_ID ?? "";
