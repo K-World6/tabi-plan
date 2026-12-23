@@ -23,6 +23,9 @@ export const wishes = (items: Item[]) => items.filter((i) => !i.day && i.kind !=
 export const todos = (items: Item[]) => items.filter((i) => i.kind === "todo").sort(bySort);
 export const tripExpenses = (s: Snapshot, id: string) => s.expenses.filter((e) => e.trip_id === id && !e.deleted_at);
 
+/** その予定から入れた費用 */
+export const itemExpenses = (s: Snapshot, id: string) => s.expenses.filter((e) => e.item_id === id && !e.deleted_at);
+export const costKind = (k: Kind): Category => (k === "onsen" || k === "todo" ? (k === "onsen" ? "spot" : "other") : k);
 /** 旅行の期間と、期間の外に残っている予定の日 */
 export function tripDays(t: Trip, items: Item[]): string[] {
   const set = new Set(range(t.start_date, t.end_date));

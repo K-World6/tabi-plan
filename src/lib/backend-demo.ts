@@ -19,8 +19,8 @@ export function demoBackend(): Backend {
     items.push({ id: "i" + ++n, trip_id: t, kind, ride, day, start_time: a || null, end_time: b || null, title, note, place, url: "", done: false,
       sort: n * 1024, updated_by: "mi", updated_at: stamp(), deleted_at: null });
   };
-  const cost = (t: string, category: Category, title: string, amount: number, by: string, on: string | null, priv = false) =>
-    expenses.push({ id: "e" + ++n, trip_id: t, category, title, amount, paid_by: by, paid_on: on, private: priv, created_by: by,
+  const cost = (t: string, category: Category, title: string, amount: number, by: string, on: string | null, priv = false, plan = "") =>
+    expenses.push({ id: "e" + ++n, trip_id: t, item_id: items.find((i) => i.trip_id === t && i.title === plan)?.id ?? null, category, title, amount, paid_by: by, paid_on: on, private: priv, created_by: by,
       updated_by: by, updated_at: stamp(), deleted_at: null });
 
   trip("k", "fam", "金沢と加賀温泉", "石川県", "2027-01-09", "2027-01-11");
@@ -42,10 +42,11 @@ export function demoBackend(): Backend {
   item("k", "meal", null, "", "のどぐろの店", "ひがし茶屋街の近く");
   item("k", "spot", null, "", "金箔貼りの体験", "1時間くらい");
   item("k", "spot", null, "", "妙立寺", "見学は予約が必要");
+  items.find((i) => i.title === "金沢21世紀美術館")!.url = "https://www.kanazawa21.jp/";
   for (const t of ["新幹線の指定席を受け取る", "旅館に夕食の人数を連絡", "カイロと折りたたみ傘", "モバイルバッテリー"]) item("k", "todo", null, "", t);
   items[items.length - 4].done = true;
-  cost("k", "move", "新幹線 行き 4人分", 56720, "me", "2026-12-10");
-  cost("k", "stay", "金沢駅前のホテル", 29680, "mi", "2026-12-12");
+  cost("k", "move", "新幹線 行き 4人分", 56720, "me", "2026-12-10", false, "東京 → 金沢");
+  cost("k", "stay", "金沢駅前のホテル", 29680, "mi", "2026-12-12", false, "金沢駅前のホテル");
   cost("k", "other", "おみやげ代の予算", 5000, "me", null, true);
 
   trip("s", "fam", "春の京都", "京都府", "2027-03-27", "2027-03-28");
@@ -102,7 +103,7 @@ export function demoBackend(): Backend {
       await wait();
       const base = table === "trip_items"
         ? { ride: null, day: null, start_time: null, end_time: null, title: "", place: "", url: "", note: "", done: false, sort: 0 }
-        : { category: "other", title: "", paid_on: null, paid_by: null, private: false, created_by: ME };
+        : { item_id: null, category: "other", title: "", paid_on: null, paid_by: null, private: false, created_by: ME };
       const r = { ...base, ...row, updated_by: ME, updated_at: stamp(), deleted_at: null } as unknown as Rows[typeof table];
       list(table).push(r);
       return structuredClone(r);

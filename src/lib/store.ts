@@ -103,6 +103,8 @@ async function retry<T>(f: () => Promise<T>): Promise<T> {
 export class ConflictError<T extends Table = Table> extends Error {
   constructor(public latest: Rows[T], public fields: string[]) { super("conflict"); }
 }
+/** そのまま画面に出す文 */
+export class NoticeError extends Error {}
 export class GoneError extends Error { constructor() { super("gone"); } }
 
 export async function insert<T extends "trip_items" | "expenses">(table: T, row: Partial<Rows[T]> & { id: string }) {
@@ -154,6 +156,7 @@ export async function mark(m: Mark) {
 }
 
 export function errText(e: unknown): string {
+  if (e instanceof NoticeError) return e.message;
   if (e instanceof GoneError) return "ほかの人が先に削除しました";
   if (/last admin/.test(String((e as Error)?.message))) return "ほかに利用者がいる間は、管理者のアカウントを削除できません";
   if (isNetErr(e)) return "通信できず、保存できませんでした。電波のよい所でもう一度お試しください";

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { inviteIn } from "../../src/lib/auth";
-import { addDays, isHoliday, isUrl, range, wd } from "../../src/lib/dates";
+import { addDays, isHoliday, isUrl, range, tidyUrl, wd } from "../../src/lib/dates";
 import { countdown, itineraryText, mapQuery, moveSort, sortFor, splitTrips, tripStats } from "../../src/lib/logic";
 import { ConflictError, get, GoneError, save, set, setBackend, setPersist } from "../../src/lib/store";
 import { EMPTY, type Backend, type Item, type Trip } from "../../src/lib/types";
@@ -76,4 +76,9 @@ test("地図で探す言葉", () => {
   expect(q("spot", "昼の散歩", "長町武家屋敷跡")).toBe("長町武家屋敷跡");
   expect(q("onsen", "道後温泉", "")).toBe("道後温泉");
   expect(q("move", "東京 → 金沢", "")).toBe(""); expect(q("move", "東京 → 金沢", "東京駅")).toBe("東京駅");
+});
+test("貼りつけた文からURLを取り出す", () => {
+  expect(tidyUrl("宿の予約 https://example.com/a?b=1 です")).toBe("https://example.com/a?b=1");
+  expect(tidyUrl(" www.example.com/x ")).toBe("https://www.example.com/x"); expect(tidyUrl("example.co.jp")).toBe("https://example.co.jp");
+  expect(isUrl(tidyUrl("予約済み"))).toBe(false); expect(isUrl(tidyUrl("javascript:alert(1)"))).toBe(false);
 });

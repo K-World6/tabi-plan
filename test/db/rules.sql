@@ -57,7 +57,16 @@ select pg_temp.ok('自分でチームに入れない', pg_temp.denied($$insert i
 select pg_temp.ok('メンバーはほかの人を外せない', pg_temp.denied($$select public.remove_team_member('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a')$$));
 insert into public.expenses(trip_id,title,amount,paid_by) values(:t1,'共有',100,:a);
 insert into public.expenses(trip_id,title,amount,paid_by,private) values(:t1,'Bだけ',200,:b,true);
+insert into public.expenses(id,trip_id,item_id,title,amount,paid_by) values('40000000-0000-0000-0000-000000000001',:t1,'20000000-0000-0000-0000-000000000001','予定から',300,:b);
+select pg_temp.ok('予定と結びついた費用は、付け替えられない', pg_temp.denied($$update public.expenses set item_id=null$$));
+select pg_temp.ok('ない予定には結びつけられない', pg_temp.denied($$insert into public.expenses(trip_id,item_id,amount) values('10000000-0000-0000-0000-000000000001',gen_random_uuid(),1)$$));
+reset role;
+insert into public.trip_items(id,trip_id,kind) values('20000000-0000-0000-0000-000000000009',:t2,'spot');
+select pg_temp.ok('ほかの旅行の予定には結びつけられない', pg_temp.denied($$insert into public.expenses(trip_id,item_id,amount) values('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000009',1)$$));
+delete from public.trip_items where id='20000000-0000-0000-0000-000000000009'; 
+set role authenticated;
 select pg_temp.ok('支払った人はチームの人に限る', pg_temp.denied($$insert into public.expenses(trip_id,amount,paid_by) values('10000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-00000000000c')$$));
+reset role; delete from public.expenses where item_id is not null; set role authenticated;
 select public.create_trip('10000000-0000-0000-0000-000000000003',:fam,'Bが作った旅行');
 select pg_temp.ok('入っていないチームへは移せない', pg_temp.denied($$update public.trips set team_id='30000000-0000-0000-0000-000000000002' where title='Bが作った旅行'$$));
 select pg_temp.ok('自分が作った旅行は消せる', pg_temp.hits($$delete from public.trips where title='Bが作った旅行'$$)=1);

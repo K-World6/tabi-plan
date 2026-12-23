@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { dayTone, md, wd } from "../lib/dates";
+import { dayTone, isUrl, md, wd } from "../lib/dates";
 import { dayItems, inRange, itemIcon, itemLabel, lengthLabel, memberNames, tripDays } from "../lib/logic";
 import { useStore } from "../lib/store";
 import type { Item, Trip } from "../lib/types";
+import { Ext } from "../ui/ext";
 import { Icon } from "../ui/icon";
 
 /** 詰め方。上から試して、1画面に収まった最初のものを使う(列の数、文字の大きさ、メモを出すか、長い名前を1行で切るか) */
 const FITS: [cols: 1 | 2, size: number, notes: boolean, clip?: boolean][] = [
-  [1, 17, true], [1, 16, true], [1, 15, true], [1, 14, true], [1, 13, true], [1, 16, false], [1, 15, false], [1, 14, false], [1, 13, false], [1, 12, false],
-  [2, 12.5, true], [2, 13, false], [2, 12, false], [2, 11, false], [2, 11, false, true], [2, 10, false, true],
+  [1, 14, true], [1, 13.5, true], [1, 13, true], [1, 12.5, true], [1, 12, true], [1, 14, false], [1, 13, false], [1, 12, false],
+  [2, 12, true], [2, 12, false], [2, 11, false], [2, 11, false, true], [2, 10, false, true],
 ];
 const hm = (t: string) => t.replace(/^0/, "");
 
@@ -50,7 +51,7 @@ export function Book({ trip, items, day }: { trip: Trip; items: Item[]; day: str
             {list.length ? <ul>{list.map((i) => <li key={i.id}>
               <time>{i.start_time ? hm(i.start_time) : i.kind === "stay" ? "泊" : ""}{i.end_time && <small>{hm(i.end_time)}</small>}</time>
               <Icon n={itemIcon(i)} s={16} /><span className="sr">{itemLabel(i)}</span>
-              <span className="book-main"><strong>{i.title || i.place}{i.end_time && <small className="till">　〜{hm(i.end_time)}</small>}</strong>{i.note && <span className="note">{i.note.split("\n")[0]}</span>}</span></li>)}</ul>
+              <span className="book-main"><strong>{isUrl(i.url) ? <Ext href={i.url}>{i.title || i.place}</Ext> : i.title || i.place}{i.end_time && <small className="till">　〜{hm(i.end_time)}</small>}</strong>{i.note && <span className="note">{i.note.split("\n")[0]}</span>}</span></li>)}</ul>
               : <p className="sub">予定はまだありません</p>}
           </section>); })}</div>
       </main>

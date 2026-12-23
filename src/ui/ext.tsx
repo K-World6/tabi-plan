@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { mapUrl } from "../lib/logic";
 import { Icon } from "./icon";
 
-export const Ext = ({ href, className, children }: { href: string; className?: string; children: ReactNode }) => (
-  <a className={className} href={href} target="_blank" rel="noreferrer">{children}</a>
+export const Ext = ({ href, className, label, children }: { href: string; className?: string; label?: string; children: ReactNode }) => (
+  <a className={className} href={href} target="_blank" rel="noreferrer" aria-label={label}>{children}</a>
 );
 /** iPhoneのブラウザでは、Googleマップのアプリの有無などで開けないことがあるので、必ず入っている標準のマップも選べるようにする(LINEの中ではGoogleマップだけで開ける) */
 const APPLE = /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && !/\bLine\//i.test(navigator.userAgent);

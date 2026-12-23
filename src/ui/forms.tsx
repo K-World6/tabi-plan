@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { addDays, isUrl, md, range, today, wd } from "../lib/dates";
-import { CATEGORY, KIND, mapQuery, RIDE, dayItems, inRange, nameOf, sortFor, tripDays, tripItems, yen } from "../lib/logic";
-import { ConflictError, get, insert, run as call, save, toast } from "../lib/store";
+import { addDays, isUrl, md, range, tidyUrl, today, wd } from "../lib/dates";
+import { CATEGORY, KIND, mapQuery, RIDE, dayItems, inRange, costKind, itemExpenses, nameOf, sortFor, tripDays, tripItems, yen } from "../lib/logic";
+import { ConflictError, get, NoticeError, insert, run as call, save, toast } from "../lib/store";
 import { PREFS } from "../lib/japan";
 import { prefsOf } from "../lib/prefs";
 import type { Category, Expense, Item, Kind, Ride, Rows, Table, Trip } from "../lib/types";
@@ -48,12 +48,12 @@ function Conflict<T extends Table>({ c, patch, mine, theirs, busy }: {
 }
 
 /** 変更の保存。重なった時の選び直しまで面倒を見る */
-function useSave<T extends Table>(table: T, row: Rows[T] | null, close: () => void) {
+function useSave<T extends Table>(table: T, row: Rows[T] | null, close: () => void | Promise<void>) {
   const b = useBusy();
   const [base, setBase] = useState(row);
   const [clash, setClash] = useState<{ c: ConflictError<T>; patch: Partial<Rows[T]> } | null>(null);
   const put = (from: Rows[T], patch: Partial<Rows[T]>) =>
-    b.run(async () => { await save(table, from, patch); close(); }, (e) => {
+    b.run(async () => { await save(table, from, patch); await close(); }, (e) => {
       if (!(e instanceof ConflictError)) return false;
       setClash({ c: e as unknown as ConflictError<T>, patch }); setBase(e.latest as Rows[T]);
       return true;
@@ -61,7 +61,7 @@ function useSave<T extends Table>(table: T, row: Rows[T] | null, close: () => vo
   const view = clash && <Conflict c={clash.c} patch={clash.patch} busy={b.busy} theirs={() => {
     // 重なっていない自分の変更は残して保存する
     const rest = Object.fromEntries(Object.entries(clash.patch).filter(([k]) => !clash.c.fields.includes(k))) as Partial<Rows[T]>;
-    if (Object.keys(rest).length) void put(clash.c.latest, rest); else close();
+    if (Object.keys(rest).length) void put(clash.c.latest, rest); else void b.run(async () => close());
   }} mine={() => void put(clash.c.latest, clash.patch)} />;
   return { ...b, base, put, view, clashing: !!clash };
 }
@@ -140,7 +140,19 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
     place: item?.place ?? "", url: item?.url ?? "", note: item?.note ?? "" };
   const [first] = useState(init), [v, setV] = useState(init), [ids] = useState(() => Array.from({ length: 60 }, newId));
   const [stay, setStay] = useState(1);
-  const s = useSave("trip_items", item, close);
+  // 費用。1件なら、ここで直せる。2件以上は費用の画面で直す
+  const [bills] = useState(() => (item ? itemExpenses(get().data, item.id) : [])), bill = bills.length === 1 ? bills[0] : null;
+  const money = { amount: bill?.amount ?? -1, paid_by: bill ? bill.paid_by : get().me };
+  const [cost0] = useState(money), [cost, setCost] = useState(money), [costId] = useState(newId);
+  const saveCost = async (itemId: string) => {
+    const patch: Partial<Expense> = diff(cost0, cost);
+    if (bills.length > 1 || !Object.keys(patch).length) return;
+    if (bill) {
+      try { await save("expenses", bill, cost.amount < 0 ? { deleted_at: new Date().toISOString() } : patch); }
+      catch (e) { throw e instanceof ConflictError ? new NoticeError("費用は、ほかの人が先に直していました。費用の画面で確かめてください") : e; }
+    } else if (cost.amount > 0) await insert("expenses", { id: costId, trip_id: trip.id, item_id: itemId, title: v.title.trim() || v.place.trim(), category: costKind(v.kind), ...cost, paid_on: today(), private: false });
+  };
+  const s = useSave("trip_items", item, async () => { await saveCost(item!.id); close(); });
   const up = (p: Partial<typeof v>) => setV({ ...v, ...p });
   const all = tripItems(get().data, trip.id);
   const days = tripDays(trip, all);
@@ -149,9 +161,9 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
   const end = trip.end_date ?? trip.start_date;
   const rest = v.day && end ? range(v.day, end).length - 1 : 0; // その日から何泊できるか
   const submit = () => {
-    const title = v.title.trim(), url = v.url.trim();
+    const title = v.title.trim(), url = tidyUrl(v.url);
     if (!title && !v.place.trim()) return s.setError(todo ? "やることを入れてください" : "予定の名前を入れてください");
-    if (url && !isUrl(url)) return s.setError("リンクは https:// から始まるものを入れてください");
+    if (url && !isUrl(url)) return s.setError("リンクを読み取れませんでした。https:// から始まるURLを入れてください");
     if (v.start_time && v.end_time && v.end_time < v.start_time && v.kind !== "move" && v.kind !== "stay") return s.setError("終了時刻が開始時刻より前になっています");
     const next = { ...v, ride: v.kind === "move" ? v.ride : null, title, url, place: v.place.trim(), note: v.note.trim(), ...(v.day ? {} : { start_time: null, end_time: null }) };
     const list = next.day ? dayItems(all, next.day) : all.filter((i) => !i.day && (i.kind === "todo") === todo).sort((a, b) => a.sort - b.sort);
@@ -161,16 +173,17 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
         const d = next.day ? addDays(next.day, k) : null;
         await insert("trip_items", { ...next, day: d, id: ids[k], trip_id: trip.id, sort: sortFor(k ? dayItems(all, d!) : list, next) });
       }
+      await saveCost(ids[0]); // 何泊かまとめて入れた時は、最初の日につける
       close();
     });
     const patch: Partial<Item> = diff(first, next);
-    if (!Object.keys(patch).length) return close();
+    if (!Object.keys(patch).length) return void s.run(async () => { await saveCost(item.id); close(); });
     if (patch.day !== undefined || patch.start_time !== undefined) patch.sort = sortFor(list, { ...next, id: item.id });
     void s.put(s.base ?? item, patch);
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <Sheet title={todo ? "やること" : item ? "予定の編集" : v.day ? "予定を追加" : "行きたい場所を追加"} onClose={close} dirty={Object.keys(diff(first, v)).length > 0} foot={!s.clashing && <SaveBtn b={s} text={item ? "保存" : "追加"} />}>
+      <Sheet title={todo ? "やること" : item ? "予定の編集" : v.day ? "予定を追加" : "行きたい場所を追加"} onClose={close} dirty={Object.keys({ ...diff(first, v), ...diff(cost0, cost) }).length > 0} foot={!s.clashing && <SaveBtn b={s} text={item ? "保存" : "追加"} />}>
         {s.view}
         {!todo && <Chips label="種類" value={v.kind} onPick={(kind) => up({ kind })} options={(["move", "stay", "spot", "onsen", "meal", "other"] as Kind[]).map((k) => ({ v: k, text: KIND[k], icon: <Icon n={k as "move"} s={17} /> }))} />}
         <div className={v.kind === "move" ? "ride-row" : undefined}>
@@ -189,22 +202,37 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
               ? <Field label="泊数"><select value={stay} onChange={(e) => setStay(+e.target.value)}>{Array.from({ length: rest }, (_, i) => <option key={i} value={i + 1}>{i + 1}泊</option>)}</select></Field>
               : <Field label={v.kind === "move" ? "到着" : v.kind === "stay" ? "チェックアウト" : "終了"}><input type="time" value={v.end_time ?? ""} onChange={(e) => up({ end_time: e.target.value || null })} /></Field>}
           </div>}
+          {bills.length > 1 ? <div className="field"><span>費用</span><p className="cost-note">{bills.length}件　{yen(bills.reduce((a, e) => a + e.amount, 0))}　(費用の画面で直せます)</p></div>
+            : <div className="two"><Field label={bill?.private ? "費用(自分だけ)" : "費用(円)"}><Amount value={cost.amount} set={(amount) => setCost({ ...cost, amount })} /></Field>
+              <Field label="支払った人"><select value={cost.paid_by ?? ""} disabled={bill?.private} onChange={(e) => setCost({ ...cost, paid_by: e.target.value || null })}>
+                {cost.paid_by === null && <option value="">以前のメンバー</option>}{payers(trip, cost.paid_by).map((p) => <option key={p} value={p}>{nameOf(get().data.profiles, p, get().me)}</option>)}</select></Field></div>}
         </>}
         <Field label="メモ"><textarea rows={2} maxLength={2000} placeholder={NOTE[v.kind]} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>
         {!todo && <>
           <div className="field"><Field label="場所"><input value={v.place} maxLength={200} placeholder="施設の名前か住所" onChange={(e) => up({ place: e.target.value })} /></Field>
             <MapLinks q={find} /></div>
-          <Field label="リンク"><input type="url" inputMode="url" value={v.url} maxLength={1000} placeholder="https://" onChange={(e) => up({ url: e.target.value })} /></Field>
-          {isUrl(v.url) && <Ext className="btn quiet center" href={v.url.trim()}><Icon n="link" s={17} />リンクを開く</Ext>}
+          <Field label="リンク"><input inputMode="url" autoCapitalize="off" autoCorrect="off" value={v.url} maxLength={1000} placeholder="https://" onChange={(e) => up({ url: e.target.value })} /></Field>
+          {isUrl(tidyUrl(v.url)) && <Ext className="btn quiet center" href={tidyUrl(v.url)}><Icon n="link" s={17} />リンクを開く</Ext>}
         </>}
         <ErrorLine text={s.error} />
-        {item && <DangerButton label="削除" ask="全員の画面から消えます。" yes="削除する" busy={s.busy} onYes={() => void s.put(s.base ?? item, { deleted_at: new Date().toISOString() })} />}
+        {item && <DangerButton label="削除" ask={bills.length ? "全員の画面から消えます。入れた費用は、費用の一覧に残ります。" : "全員の画面から消えます。"} yes="削除する" busy={s.busy} onYes={() => void s.run(async () => { await save("trip_items", s.base ?? item, { deleted_at: new Date().toISOString() }); close(); })} />}
       </Sheet>
     </form>
   );
 }
 
 // ── 費用 ──
+const payers = (trip: Trip, now: string | null) => {
+  const { data, me } = get(), list = data.members.filter((m) => m.team_id === trip.team_id).map((m) => m.user_id).sort((a) => (a === me ? -1 : 0));
+  return now && !list.includes(now) ? [...list, now] : list;
+};
+/** 金額の欄。空は -1 */
+const Amount = ({ value, set, big }: { value: number; set: (n: number) => void; big?: boolean }) => (
+  <input className={big ? "amount" : undefined} inputMode="numeric" value={value < 0 ? "" : value.toLocaleString("ja-JP")} placeholder="0" onChange={(e) => {
+    const n = e.target.value.normalize("NFKC").replace(/\D/g, "").slice(0, 8);
+    set(n ? +n : -1);
+  }} />
+);
 export function ExpenseForm({ trip, expense, close }: { trip: Trip; expense: Expense | null; close: () => void }) {
   const st = get();
   const init = { amount: expense?.amount ?? -1, title: expense?.title ?? "", category: (expense?.category ?? "meal") as Category,
@@ -212,8 +240,7 @@ export function ExpenseForm({ trip, expense, close }: { trip: Trip; expense: Exp
   const [first] = useState(init), [v, setV] = useState(init), [id] = useState(newId);
   const s = useSave("expenses", expense, close);
   const up = (p: Partial<typeof v>) => setV({ ...v, ...p });
-  const people = st.data.members.filter((m) => m.team_id === trip.team_id).map((m) => m.user_id).sort((a) => (a === st.me ? -1 : 0));
-  if (v.paid_by && !people.includes(v.paid_by)) people.push(v.paid_by);
+  const people = payers(trip, v.paid_by);
   const mine = !expense || expense.created_by === st.me;
   const submit = () => {
     if (v.amount < 0) return s.setError("金額を入れてください");
@@ -227,10 +254,7 @@ export function ExpenseForm({ trip, expense, close }: { trip: Trip; expense: Exp
     <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <Sheet title={expense ? "費用の編集" : "費用を追加"} onClose={close} dirty={Object.keys(diff(first, v)).length > 0} foot={!s.clashing && <SaveBtn b={s} text={expense ? "保存" : "追加"} />}>
         {s.view}
-        <Field label="金額(円)"><input className="amount" inputMode="numeric" value={v.amount < 0 ? "" : v.amount.toLocaleString("ja-JP")} placeholder="0" onChange={(e) => {
-          const n = e.target.value.normalize("NFKC").replace(/\D/g, "").slice(0, 8);
-          up({ amount: n ? +n : -1 });
-        }} /></Field>
+        <Field label="金額(円)"><Amount big value={v.amount} set={(amount) => up({ amount })} /></Field>
         <Field label="内容"><input value={v.title} maxLength={120} placeholder="夕食" onChange={(e) => up({ title: e.target.value })} /></Field>
         <Chips label="種類" value={v.category} onPick={(category) => up({ category })} options={(Object.keys(CATEGORY) as Category[]).map((k) => ({ v: k, text: CATEGORY[k], icon: <Icon n={k} s={17} /> }))} />
         {!v.private && <Chips label="支払った人" value={v.paid_by ?? ""} onPick={(paid_by) => up({ paid_by })} options={people.map((p) => ({ v: p, text: nameOf(st.data.profiles, p, st.me) }))} />}

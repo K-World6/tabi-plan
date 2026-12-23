@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { dayTone, isUrl, md, today, wd } from "../lib/dates";
-import { CATEGORY, dayItems, inRange, itemIcon, itemLabel, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
-import { errText, insert, save, toast, useStore } from "../lib/store";
+import { CATEGORY, dayItems, inRange, itemExpenses, itemIcon, itemLabel, itineraryText, memberNames, moveSort, nameOf, sortFor, todos, tripDays, tripExpenses, tripItems, wishes, yen } from "../lib/logic";
+import { errText, get, insert, save, toast, useStore } from "../lib/store";
 import { Book } from "./Book";
 import type { Category, Expense, Item, Trip } from "../lib/types";
 import { ExpenseForm, ItemForm, newId, TripForm } from "../ui/forms";
 import { copyText } from "../ui/copy";
 import { homeHref } from "../ui/home";
+import { Ext } from "../ui/ext";
 import { Icon } from "../ui/icon";
 import { ErrorLine, useBusy } from "../ui/sheet";
 import { TeamSheet } from "../ui/team";
@@ -54,14 +55,16 @@ export function TripScreen({ id, tab, day }: { id: string; tab: Tab; day: string
 
 export function Row({ i, onClick, move }: { i: Item; onClick: () => void; move?: (d: -1 | 1) => void }) {
   const note = [i.title && i.place !== i.title && i.place, i.note.split("\n")[0]].filter(Boolean).join("　");
+  const cost = itemExpenses(get().data, i.id).reduce((a, e) => a + e.amount, 0);
   const inner = <>
     {i.day && <span className="time">{i.start_time ? <b>{i.start_time.replace(/^0/, "")}</b> : i.kind === "stay" ? <b>泊</b> : null}{i.end_time && <small>{i.end_time.replace(/^0/, "")}</small>}</span>}
-    <span className={"kind " + (i.kind === "move" || i.kind === "stay" ? "hot" : "")}><Icon n={itemIcon(i)} s={19} /><span className="sr">{itemLabel(i)}</span></span>
+    <span className={"kind " + (i.kind === "move" || i.kind === "stay" ? "hot" : "")}><Icon n={itemIcon(i)} s={18} /><span className="sr">{itemLabel(i)}</span></span>
     <span className="row-main"><strong>{i.title || i.place}</strong>{note && <span className="sub clip">{note}</span>}</span>
-    {!move && isUrl(i.url) && <span className="sub"><Icon n="link" s={16} /></span>}
+    {!move && cost > 0 && <span className="price">{yen(cost)}</span>}
   </>;
-  if (!move) return <button className="item glass" onClick={onClick}>{inner}</button>;
-  return <div className="item glass">{inner}<button className="ibtn" aria-label={`${i.title}を上へ`} onClick={() => move(-1)}><Icon n="up" /></button><button className="ibtn" aria-label={`${i.title}を下へ`} onClick={() => move(1)}><Icon n="down" /></button></div>;
+  if (move) return <div className="item glass"><span className="item-in">{inner}</span><button className="ibtn" aria-label={`${i.title}を上へ`} onClick={() => move(-1)}><Icon n="up" /></button><button className="ibtn" aria-label={`${i.title}を下へ`} onClick={() => move(1)}><Icon n="down" /></button></div>;
+  return <div className="item glass"><button className="item-in" onClick={onClick}>{inner}</button>
+    {isUrl(i.url) && <Ext className="ibtn open" href={i.url} label={`${i.title || i.place}のリンクを開く`}><Icon n="link" s={19} /></Ext>}</div>;
 }
 
 function Plan({ trip, items, edit, add, dates, me, first }: { trip: Trip; items: Item[]; edit: (i: Item) => void; add: (day: string | null) => void; dates: () => void; me: string; first: string | null }) {

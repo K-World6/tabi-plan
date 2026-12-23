@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { errText } from "../lib/store";
 import { Icon } from "./icon";
 
@@ -61,7 +61,7 @@ export function Chips<T extends string>({ label, value, options, onPick }: {
 }) {
   return (
     <div className="field" role="group" aria-label={label}><span>{label}</span>
-      <div className={"chips" + (options[0].icon ? (options.length === 6 ? " six" : " four") : "")}>{options.map((o) => (
+      <div style={{ "--n": options.length > 6 ? 4 : options.length } as CSSProperties} className={"chips" + (options[0].icon ? " grid" : "")}>{options.map((o) => (
         <button type="button" key={o.v} className="chip" aria-pressed={o.v === value} onClick={() => onPick(o.v)}>{o.icon}{o.text}</button>
       ))}</div>
     </div>

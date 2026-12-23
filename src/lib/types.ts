@@ -17,7 +17,8 @@ export interface Item {
   updated_by: string | null; updated_at: string; deleted_at: string | null;
 }
 export interface Expense {
-  id: string; trip_id: string; category: Category; title: string; amount: number; paid_on: string | null;
+  id: string; trip_id: string; item_id: string | null; // 行程の予定から入れた時の、その予定
+  category: Category; title: string; amount: number; paid_on: string | null;
   paid_by: string | null; private: boolean; created_by: string | null;
   updated_by: string | null; updated_at: string; deleted_at: string | null;
 }

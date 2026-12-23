@@ -45,4 +45,9 @@ function holidays(y: number): Set<string> {
 export const isHoliday = (d: string) => holidays(+d.slice(0, 4)).has(d);
 export const wd = (d: string) => "日月火水木金土"[dow(d)] + (isHoliday(d) ? "祝" : "");
 export const dayTone = (d: string) => (dow(d) === 0 || isHoliday(d) ? "sun" : dow(d) === 6 ? "sat" : "");
+/** 貼りつけた文の中からURLを取り出し、https:// が抜けていれば補う */
+export function tidyUrl(s: string): string {
+  const t = s.trim(), hit = t.match(/https?:\/\/[^\s<>"「」]+/i);
+  return hit ? hit[0] : /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(t) ? "https://" + t : t;
+}
 export const isUrl = (s: string) => /^https?:\/\/[^\s]+$/i.test(s.trim());
