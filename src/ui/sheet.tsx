@@ -3,8 +3,8 @@ import { errText } from "../lib/store";
 import { Icon } from "./icon";
 
 /** 下から出る入力用の面。中の一覧だけが動き、保存ボタンは常に見える */
-export function Sheet({ title, onClose, children, foot, dirty }: {
-  title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; dirty?: boolean;
+export function Sheet({ title, onClose, children, foot, dirty, tall }: {
+  title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; dirty?: boolean; tall?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ask, setAsk] = useState(false);
@@ -27,7 +27,7 @@ export function Sheet({ title, onClose, children, foot, dirty }: {
   }, []);
   return (
     <div className="veil" onPointerDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close(); } }}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+      <div className={"sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div className="sheet-head"><h2>{title}</h2><button className="ibtn" aria-label="閉じる" onClick={close}><Icon n="close" /></button></div>
         {ask && <div className="notice" role="alert"><span>入力した内容を保存せずに閉じますか？</span>
           <div className="row"><button className="btn quiet" onClick={() => setAsk(false)}>入力に戻る</button><button className="btn quiet" onClick={onClose}>保存せず閉じる</button></div></div>}

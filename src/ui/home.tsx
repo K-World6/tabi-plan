@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { DEMO, openInBrowser } from "#entry";
 import { teamView } from "../lib/logic";
 import { ls, pickTeam, useStore } from "../lib/store";
+import { Guide } from "./guide";
 import { Icon, type IconName } from "./icon";
 
 export type HomeTab = "list" | "cal" | "map";
@@ -23,9 +24,10 @@ export function useTeamView() {
 export function HomeHead({ title, mine }: { title: string; mine?: boolean }) {
   const s = useStore(), teams = s.data.teams, on = teams.some((t) => t.id === s.team) ? s.team : "";
   const [hide, setHide] = useState(() => ls.get("open-bar") === "off");
+  const [guide, setGuide] = useState(false);
   return (
     <>
-      <header className="top"><h1 className="brush big">{title}</h1><a className="ibtn glass" href="#/me" aria-label="マイページ"><Icon n="user" s={21} /></a></header>
+      <header className="top"><h1 className="brush big grow">{title}</h1><button className="btn glass help" onClick={() => setGuide(true)}><Icon n="help" s={18} />使い方</button><a className="ibtn glass" href="#/me" aria-label="マイページ"><Icon n="user" s={21} /></a></header>
       {inLine() && !hide && <div className="openbar glass">
         <span>ブラウザで開くと、ブックマークやホーム画面に追加できます</span>
         <button className="btn main" onClick={() => void openInBrowser()}>ブラウザで開く</button>
@@ -33,6 +35,7 @@ export function HomeHead({ title, mine }: { title: string; mine?: boolean }) {
       </div>}
       {!mine && teams.length > 1 && <div className="teams" role="group" aria-label="見るチーム">{[{ id: "", name: "すべて" }, ...teams].map((t) => (
         <button key={t.id} aria-pressed={t.id === on} onClick={() => pickTeam(t.id)}>{t.name}</button>))}</div>}
+      {guide && <Guide close={() => setGuide(false)} />}
     </>
   );
 }

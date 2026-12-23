@@ -6,9 +6,9 @@ import { before, counted, LEVEL, PREF_STATE, prefRows, tripState, undecided, typ
 import { mark, useStore } from "../lib/store";
 import { HomeHead, HomeNav } from "../ui/home";
 import { Icon } from "../ui/icon";
+import { LEVEL_COLOR as COLOR } from "../ui/level";
 import { ErrorLine, Sheet, useBusy } from "../ui/sheet";
 
-const COLOR: Record<Level, string> = { l1: "#93d6ab", l2: "#36ab70", l4: "#108463", l10: "#e0486a", plan: "#3f8fd0", idea: "#d9a441" };
 const LEVELS = Object.keys(LEVEL) as Level[];
 const MAX = 6;
 interface View { k: number; x: number; y: number }
