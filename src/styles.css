@@ -92,16 +92,18 @@ b,strong{font-weight:600}
 .book h2 .sun{color:var(--cSun)}.book h2 .sat{color:var(--cSat)}
 .book ul{list-style:none}
 .book li{display:flex;align-items:flex-start;gap:.5em;padding:.17em 0;break-inside:avoid}
-.book time{flex:none;width:2.75em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-.book time small{display:block;font-size:.8em;font-weight:400;color:var(--sub)}
+.book time{flex:none;display:flex;font-variant-numeric:tabular-nums}
+.book time b{width:2.75em;text-align:right;font-weight:600}.book time i{width:1.1em;text-align:center;font-style:normal;color:var(--sub)}
+.book time span{width:2.65em;text-align:right;color:var(--sub)}
+.book[data-cols="2"] time :is(i,span){display:none}
 .book svg{width:1.2em;height:1.2em;margin-top:.08em;color:var(--sub)}
-.book-main{flex:1;min-width:0;overflow-wrap:anywhere}
-.book strong{display:block}
+.book-main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.7em;overflow-wrap:anywhere}
+.book strong{min-width:0}
+.book[data-notes=line] .book-main{flex-wrap:nowrap}
+.book[data-notes=line] .note{flex:1 1 0}
 .book strong a{text-decoration:underline;text-decoration-color:var(--sub);text-underline-offset:.2em}
-.book .note{display:block;font-size:.82em;color:var(--sub)}
-.book[data-notes=false] :is(.note,time small){display:none}
-.book .till{font-size:.82em;font-weight:400;color:var(--sub);white-space:nowrap}
-.book:is([data-notes=true],[data-cols="2"]) .till{display:none}
+.book .note{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82em;color:var(--sub)}
+.book[data-notes=off] .note{display:none}
 .book[data-clip=true] strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .book p{font-size:.9em}
 .item{width:100%;min-height:54px;padding:0 6px 0 0;display:flex;align-items:center;gap:10px}
