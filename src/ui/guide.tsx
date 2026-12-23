@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { KIND, RIDE } from "../lib/logic";
 import { INSET, MAP_H, MAP_W, PREFS, SHAPES } from "../lib/japan";
 import { LEVEL, type Level } from "../lib/prefs";
-import { useStore } from "../lib/store";
 import type { Ride } from "../lib/types";
 import { THEMES, themeVars } from "../themes";
 import { Icon, type IconName } from "./icon";
@@ -25,7 +24,7 @@ const SAMPLE: Record<string, Level> = { 北海道: "l1", 東京: "l10", 神奈�
 const Pics = ({ list }: { list: [IconName, string][] }) => <div className="guide-pics">{list.map(([n, text]) => <span key={n}><Icon n={n} s={20} />{text}</span>)}</div>;
 
 interface Page { icon: IconName; title: string; lead: string; pic: ReactNode; tips: ReactNode[] }
-const pages = (admin: boolean): Page[] => [
+const PAGES: Page[] = [
   { icon: "plus", title: "旅行を作る", lead: "最初の画面の「旅行を作る」から始めます。名前だけで作れて、日程は後からでも決められます。",
     pic: <div className="trip glass"><span className="plate"><b>4/2</b><i>金</i><small>1泊2日</small></span><span className="trip-main"><span className="trip-top"><strong>春の京都</strong><em>あと21日</em></span><span className="sub">自分・母・父</span><span className="stats"><span><Icon n="move" s={15} />2件</span><span><Icon n="stay" s={15} />1泊</span><span><Icon n="yen" s={15} />¥46,840</span></span></span></div>,
     tips: ["「行き先」に都道府県や地名を入れると、マップに色がつきます。", "名前や日程を直す時は、旅行を開いて、上の旅行の名前を押します。"] },
@@ -51,9 +50,7 @@ const pages = (admin: boolean): Page[] => [
     tips: ["都道府県を押すと、このアプリを使う前に行った回数も入れられます。", "ほかの人が作った旅行は、「数える旅行を選ぶ」で選ぶと色がつきます。", "「画像で保存」で、地図を写真に残せます。"] },
   { icon: "invite", title: "チームで共有する", lead: "旅行は、家族や友人などのチームごとに分かれます。同じチームの人は、全員が見て直せます。",
     pic: <div className="glass sum"><p className="people-h">参加中 3人</p><div className="guide-team">{["自分", "母", "父"].map((n) => <span key={n}><span className="kind"><Icon n="user" s={18} /></span>{n}</span>)}</div></div>,
-    tips: [...(admin
-      ? ["旅行を開いて「招待」を押し、相手の名前を入れてリンクを作り、LINEで送ります。1本のリンクで1人が、14日以内に参加できます。", "チームを作る時は、マイページの「チームを作る」を押します。"]
-      : ["旅行を開いて「メンバー」を押すと、参加している人が分かります。", "新しい人を招待できるのは管理者です。"]),
+    tips: ["マイページでチームの名前を押すと、参加している人が分かります。", "招待したい人がいる時は、管理者に頼んでください。",
       "ほかの人が直した内容は、自動で届きます。同じ所を同時に直した時は、どちらを残すか選べます。"] },
   { icon: "user", title: "マイページと便利な使い方", lead: "右上の人の印がマイページです。表示名や、画面の色のテーマを変えられます。",
     pic: <div className="glass themes">{Object.entries(THEMES).slice(0, 3).map(([id, t]) => <span key={id}><span className="mini" style={themeVars(id) as CSSProperties}><i /><i /><u /></span>{t.name}</span>)}</div>,
@@ -62,13 +59,13 @@ const pages = (admin: boolean): Page[] => [
 
 /** 初めての人向けの使い方。0 は目次 */
 export function Guide({ close }: { close: () => void }) {
-  const s = useStore(), list = pages(s.admin), [at, setAt] = useState(0), top = useRef<HTMLDivElement>(null), p = list[at - 1];
+  const [at, setAt] = useState(0), top = useRef<HTMLDivElement>(null), p = PAGES[at - 1];
   useLayoutEffect(() => { top.current?.parentElement?.scrollTo(0, 0); if (at) top.current?.querySelector("h3")?.focus({ preventScroll: true }); }, [at]);
   return (
     <Sheet title="使い方" onClose={close} tall foot={at === 0
       ? <button className="btn main wide" onClick={() => setAt(1)}>順番に見る</button>
-      : <div className="guide-foot"><button className="btn quiet" onClick={() => setAt(at - 1)}>{at === 1 ? "目次" : "前へ"}</button><span className="sub">{at} / {list.length}</span>
-        <button className="btn main" onClick={() => (at === list.length ? close() : setAt(at + 1))}>{at === list.length ? "使ってみる" : "次へ"}</button></div>}>
+      : <div className="guide-foot"><button className="btn quiet" onClick={() => setAt(at - 1)}>{at === 1 ? "目次" : "前へ"}</button><span className="sub">{at} / {PAGES.length}</span>
+        <button className="btn main" onClick={() => (at === PAGES.length ? close() : setAt(at + 1))}>{at === PAGES.length ? "使ってみる" : "次へ"}</button></div>}>
       <div className="guide" ref={top}>
         {p ? <>
           <h3 tabIndex={-1}>{p.title}</h3>
@@ -78,7 +75,7 @@ export function Guide({ close }: { close: () => void }) {
           {at > 1 && <button className="btn quiet center" onClick={() => setAt(0)}>目次へ</button>}
         </> : <>
           <p>家族や友人と、旅の計画を一緒に作るアプリです。知りたい所だけ選んでも読めます。</p>
-          <div className="glass group">{list.map((x, i) => <button key={x.title} className="line-btn" onClick={() => setAt(i + 1)}><span className="guide-name"><Icon n={x.icon} s={20} />{x.title}</span><Icon n="fwd" s={17} /></button>)}</div>
+          <div className="glass group">{PAGES.map((x, i) => <button key={x.title} className="line-btn" onClick={() => setAt(i + 1)}><span className="guide-name"><Icon n={x.icon} s={20} />{x.title}</span><Icon n="fwd" s={17} /></button>)}</div>
         </>}
       </div>
     </Sheet>

@@ -125,7 +125,7 @@ try {
   // ── 使い方 ──
   await a.goto(URL0 + "#/"); await a.click(".help"); const heads = await a.locator(".guide-name").allTextContents(); assert.equal(heads.length, 9); await a.click("text=順番に見る"); const foot = () => a.evaluate(() => document.querySelector(".guide-foot").getBoundingClientRect().top), y0 = await foot();
   for (const [i, h] of heads.entries()) { assert.equal(await a.textContent(".guide h3"), h); assert.equal(await foot(), y0); assert.equal(await a.evaluate(() => { const e = document.querySelector(".sheet-body"); return e.scrollTop + e.scrollWidth - e.clientWidth; }), 0); await a.click(i < 8 ? "text=/^次へ$/" : "text=使ってみる"); }
-  assert.equal(await a.locator(".sheet").count(), 0); await a.click("[aria-label=マイページ]"); await a.click(".line-btn:has-text('使い方')"); await a.click(".line-btn:has-text('チームで共有する')"); await a.waitForSelector("text=14日以内に参加できます"); await a.click("[aria-label=閉じる]");
+  assert.equal(await a.locator(".sheet").count(), 0); await a.click("[aria-label=マイページ]"); await a.click(".line-btn:has-text('使い方')"); await a.click(".line-btn:has-text('チームで共有する')"); await a.waitForSelector("text=管理者に頼んでください"); assert.equal(await a.locator(".guide >> text=/チームを作る|リンクを作り/").count(), 0); await a.click("[aria-label=閉じる]");
   assert.equal(await a.evaluate(() => location.hash), "#/me"); ok("使い方を順に最後まで見られ、マイページからも、目次からも開ける");
   // ── しおり ──
   const tid = sql("update trips set start_date='2027-02-01', end_date='2027-02-07' where title='家族の旅' returning id").split("\n")[0];
