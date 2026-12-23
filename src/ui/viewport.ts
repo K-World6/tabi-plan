@@ -3,6 +3,7 @@
 export function bindViewport() {
   const root = document.documentElement, vv = window.visualViewport;
   const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  let tapY = 0, slid = 0; // 最後に押した高さと、そこを見せるために動かした分
   const isField = (t: EventTarget | null): t is HTMLElement =>
     t instanceof HTMLElement && t.matches("textarea,input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=time])");
   let typing = false, raf = 0;
@@ -26,9 +27,11 @@ export function bindViewport() {
     const box = t.closest<HTMLElement>("[data-scroll]");
     if (!box) return;
     const r = t.getBoundingClientRect(), b = box.getBoundingClientRect(), bottom = Math.min(b.bottom, seen()) - 12;
+    if (r.height > 160) { const d = Math.max(0, tapY - (bottom - 48)) - slid; box.scrollTop += d; slid += d; return; } // 長いメモは、端ではなく押した所を見せる
     if (r.bottom > bottom) box.scrollTop += r.bottom - bottom;
     else if (r.top < b.top + 12) box.scrollTop -= b.top + 12 - r.top;
   };
+  document.addEventListener("pointerdown", (e) => { tapY = e.clientY; slid = 0; }, { passive: true, capture: true });
   // 外枠は動かさない。ブラウザが入力欄を見せようとして動かしたら、すぐ戻す
   document.addEventListener("scroll", (e) => {
     const t = e.target;
@@ -43,7 +46,7 @@ export function bindViewport() {
       if (!isField(t) || t === document.activeElement || Math.abs(e.changedTouches[0].clientY - y) > 8) return;
       e.preventDefault();
       t.focus({ preventScroll: true });
-      if ("setSelectionRange" in t) try { const n = (t as HTMLInputElement).value.length; (t as HTMLInputElement).setSelectionRange(n, n); } catch { /* 数字の欄など */ }
+      if ("setSelectionRange" in t && t.offsetHeight <= 160) try { const n = (t as HTMLInputElement).value.length; (t as HTMLInputElement).setSelectionRange(n, n); } catch { /* 数字の欄など */ }
     }, { passive: false });
   }
   document.addEventListener("focusin", (e) => {

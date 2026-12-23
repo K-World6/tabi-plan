@@ -7,7 +7,7 @@ import { EMPTY, type Item, type Snapshot, type Trip } from "../../src/lib/types"
 
 const names = (s: string) => prefsIn(s).map((i) => PREFS[i]);
 const trip = (id: string, title: string, destination: string, a: string | null, b: string | null): Trip => ({ id, team_id: "t", title, destination, start_date: a, end_date: b, note: "", created_by: "me", updated_at: "" });
-const item = (trip_id: string, kind: Item["kind"], day: string | null, place = ""): Item => ({ id: trip_id + kind + day, trip_id, kind, ride: null, day, place, title: "", url: "", note: "", start_time: null, end_time: null, done: false, sort: 0, updated_by: null, updated_at: "", deleted_at: null });
+const item = (trip_id: string, kind: Item["kind"], day: string | null, place = ""): Item => ({ id: trip_id + kind + day, trip_id, kind, ride: null, day, place, title: "", url: "", note: "", memo: "", start_time: null, end_time: null, done: false, sort: 0, updated_by: null, updated_at: "", deleted_at: null });
 const snap = (trips: Trip[], items: Item[] = []): Snapshot => ({ ...EMPTY, trips, items });
 
 it("都道府県の形が47そろっている", () => { expect(PREFS.length).toBe(47); expect(SHAPES.length).toBe(47); expect(PREFS[46]).toBe("沖縄"); });

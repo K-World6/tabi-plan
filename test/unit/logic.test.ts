@@ -6,7 +6,7 @@ import { ConflictError, get, GoneError, save, set, setBackend, setPersist } from
 import { EMPTY, type Backend, type Item, type Trip } from "../../src/lib/types";
 
 const trip = (p: Partial<Trip> = {}): Trip => ({ id: "t", team_id: "t", created_by: null, title: "旅", destination: "", start_date: "2027-01-09", end_date: "2027-01-11", note: "", updated_at: "1", ...p });
-const item = (p: Partial<Item> = {}): Item => ({ id: "i", trip_id: "t", kind: "spot", ride: null, day: "2027-01-09", start_time: null, end_time: null, title: "x", place: "", url: "", note: "", done: false, sort: 0, updated_by: "b", updated_at: "1", deleted_at: null, ...p });
+const item = (p: Partial<Item> = {}): Item => ({ id: "i", trip_id: "t", kind: "spot", ride: null, day: "2027-01-09", start_time: null, end_time: null, title: "x", place: "", url: "", note: "", memo: "", done: false, sort: 0, updated_by: "b", updated_at: "1", deleted_at: null, ...p });
 
 test("日付と曜日と祝日", () => {
   expect(addDays("2026-12-31", 1)).toBe("2027-01-01");

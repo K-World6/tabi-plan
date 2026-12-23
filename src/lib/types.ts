@@ -13,7 +13,7 @@ export interface AdminProfile extends Profile { approved: boolean; blocked: bool
 export interface Item {
   id: string; trip_id: string; kind: Kind; ride: Ride | null; // ride は移動の時だけ
   day: string | null; start_time: string | null; end_time: string | null;
-  title: string; place: string; url: string; note: string; done: boolean; sort: number;
+  title: string; place: string; url: string; note: string; memo: string; done: boolean; sort: number;
   updated_by: string | null; updated_at: string; deleted_at: string | null;
 }
 export interface Expense {

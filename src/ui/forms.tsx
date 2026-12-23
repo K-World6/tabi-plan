@@ -7,14 +7,14 @@ import { prefsOf } from "../lib/prefs";
 import type { Category, Expense, Item, Kind, Ride, Rows, Table, Trip } from "../lib/types";
 import { Ext, MapLinks } from "./ext";
 import { Icon } from "./icon";
-import { Chips, DangerButton, ErrorLine, Field, Sheet, useBusy } from "./sheet";
+import { Chips, DangerButton, ErrorLine, Field, Grow, Sheet, useBusy } from "./sheet";
 
 export const newId = () => crypto.randomUUID();
 const diff = <T extends object>(a: T, b: T) =>
   Object.fromEntries((Object.keys(b) as (keyof T)[]).filter((k) => a[k] !== b[k]).map((k) => [k, b[k]])) as Partial<T>;
 
 const LABEL: Record<string, string> = {
-  team_id: "チーム", title: "題名", destination: "行き先", start_date: "開始日", end_date: "終了日", note: "メモ", kind: "種類", ride: "乗り物", day: "日付", start_time: "開始時刻",
+  team_id: "チーム", title: "題名", destination: "行き先", start_date: "開始日", end_date: "終了日", note: "メモ", memo: "メモ", kind: "種類", ride: "乗り物", day: "日付", start_time: "開始時刻",
   end_time: "終了時刻", place: "場所", url: "リンク", category: "種類", amount: "金額", paid_on: "支払った日", paid_by: "支払った人", private: "見せる範囲", deleted_at: "削除", done: "完了",
 };
 function show(k: string, v: unknown): string {
@@ -40,7 +40,7 @@ function Conflict<T extends Table>({ c, patch, mine, theirs, busy }: {
     <div className="notice" role="alert">
       <span>{who === "自分" ? "別の端末で" : `${who}が`}先に直していました。どちらを残しますか？</span>
       <table className="cmp"><thead><tr><th></th><th>先の変更</th><th>この入力</th></tr></thead><tbody>
-        {c.fields.filter((f) => LABEL[f]).map((f) => <tr key={f}><th>{LABEL[f]}</th><td>{show(f, row[f])}</td><td>{show(f, (patch as Record<string, unknown>)[f])}</td></tr>)}
+        {c.fields.filter((f) => LABEL[f]).map((f) => <tr key={f}><th>{f === "note" && "memo" in row ? "一言コメント" : LABEL[f]}</th><td>{show(f, row[f])}</td><td>{show(f, (patch as Record<string, unknown>)[f])}</td></tr>)}
       </tbody></table>
       <div className="row"><button className="btn quiet" disabled={busy} onClick={theirs}>先の変更を残す</button><button className="btn quiet" disabled={busy} onClick={mine}>この入力で保存</button></div>
     </div>
@@ -123,7 +123,7 @@ export function TripForm({ trip, close, created }: { trip: Trip | null; close: (
         {trip && v.team_id !== trip.team_id && <p className="hint">保存すると、「{teams.find((t) => t.id === v.team_id)?.name}」のメンバーに見えるようになり、今のチームだけの人は見られなくなります。</p>}
         {!trip && <p className="hint">日程は、決まってからでも入れられます。</p>}
         {moved && <label className="check"><input type="checkbox" checked={shift} onChange={(e) => setShift(e.target.checked)} />予定の日付も同じ日数だけずらす</label>}
-        {trip && <Field label="メモ"><textarea rows={3} maxLength={2000} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>}
+        {trip && <Field label="メモ"><Grow rows={3} maxLength={2000} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>}
         <ErrorLine text={s.error} />
         {trip && own && <DangerButton label="旅行を削除" ask="行程も費用も、全員の画面から消えます。元に戻せません。" yes="削除する" busy={s.busy}
           onYes={() => void s.run(async () => { await call((b) => b.deleteTrip(trip.id)); close(); location.hash = "#/"; })} />}
@@ -137,7 +137,7 @@ const HINT: Partial<Record<Kind, string>> = { move: "東京 → 金沢", stay: "
 const NOTE: Partial<Record<Kind, string>> = { move: "新幹線 7号車 など", stay: "チェックインの時刻など" };
 export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | null; day: string | null; close: () => void }) {
   const init = { kind: (item?.kind ?? "spot") as Kind, ride: item?.ride ?? null, title: item?.title ?? "", day: item ? item.day : day, start_time: item?.start_time ?? null, end_time: item?.end_time ?? null,
-    place: item?.place ?? "", url: item?.url ?? "", note: item?.note ?? "" };
+    place: item?.place ?? "", url: item?.url ?? "", note: item?.note ?? "", memo: item?.memo ?? "" };
   const [first] = useState(init), [v, setV] = useState(init), [ids] = useState(() => Array.from({ length: 60 }, newId));
   const [stay, setStay] = useState(1);
   // 費用。1件なら、ここで直せる。2件以上は費用の画面で直す
@@ -165,7 +165,7 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
     if (!title && !v.place.trim()) return s.setError(todo ? "やることを入れてください" : "予定の名前を入れてください");
     if (url && !isUrl(url)) return s.setError("リンクを読み取れませんでした。https:// から始まるURLを入れてください");
     if (v.start_time && v.end_time && v.end_time < v.start_time && v.kind !== "move" && v.kind !== "stay") return s.setError("終了時刻が開始時刻より前になっています");
-    const next = { ...v, ride: v.kind === "move" ? v.ride : null, title, url, place: v.place.trim(), note: v.note.trim(), ...(v.day ? {} : { start_time: null, end_time: null }) };
+    const next = { ...v, ride: v.kind === "move" ? v.ride : null, title, url, place: v.place.trim(), note: v.note.trim(), memo: v.memo.trimEnd(), ...(v.day ? {} : { start_time: null, end_time: null }) };
     const list = next.day ? dayItems(all, next.day) : all.filter((i) => !i.day && (i.kind === "todo") === todo).sort((a, b) => a.sort - b.sort);
     if (!item) return void s.run(async () => {
       const n = v.kind === "stay" && next.day ? Math.min(stay, Math.max(rest, 1)) : 1;
@@ -207,13 +207,14 @@ export function ItemForm({ trip, item, day, close }: { trip: Trip; item: Item | 
               <Field label="支払った人"><select value={cost.paid_by ?? ""} disabled={bill?.private} onChange={(e) => setCost({ ...cost, paid_by: e.target.value || null })}>
                 {cost.paid_by === null && <option value="">以前のメンバー</option>}{payers(trip, cost.paid_by).map((p) => <option key={p} value={p}>{nameOf(get().data.profiles, p, get().me)}</option>)}</select></Field></div>}
         </>}
-        <Field label="メモ"><textarea rows={2} maxLength={2000} placeholder={NOTE[v.kind]} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>
+        <Field label="一言コメント"><input maxLength={100} placeholder={NOTE[v.kind]} value={v.note} onChange={(e) => up({ note: e.target.value })} /></Field>
         {!todo && <>
           <div className="field"><Field label="場所"><input value={v.place} maxLength={200} placeholder="施設の名前か住所" onChange={(e) => up({ place: e.target.value })} /></Field>
             <MapLinks q={find} /></div>
           <Field label="リンク"><input inputMode="url" autoCapitalize="off" autoCorrect="off" value={v.url} maxLength={1000} placeholder="https://" onChange={(e) => up({ url: e.target.value })} /></Field>
           {isUrl(tidyUrl(v.url)) && <Ext className="btn quiet center" href={tidyUrl(v.url)}><Icon n="link" s={17} />リンクを開く</Ext>}
         </>}
+        <Field label="メモ"><Grow rows={4} maxLength={10000} value={v.memo} onChange={(e) => up({ memo: e.target.value })} /></Field>
         <ErrorLine text={s.error} />
         {item && <DangerButton label="削除" ask={bills.length ? "全員の画面から消えます。入れた費用は、費用の一覧に残ります。" : "全員の画面から消えます。"} yes="削除する" busy={s.busy} onYes={() => void s.run(async () => { await save("trip_items", s.base ?? item, { deleted_at: new Date().toISOString() }); close(); })} />}
       </Sheet>

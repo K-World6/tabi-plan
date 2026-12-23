@@ -16,7 +16,7 @@ export function demoBackend(): Backend {
     void trips.push({ id, team_id, title, destination, start_date: s, end_date: e, note: "", created_by: by, updated_at: stamp() });
   const item = (t: string, kind: Kind, day: string | null, time: string, title: string, note = "", place = "", ride: Ride | null = null) => {
     const [a, b] = time.split("-");
-    items.push({ id: "i" + ++n, trip_id: t, kind, ride, day, start_time: a || null, end_time: b || null, title, note, place, url: "", done: false,
+    items.push({ id: "i" + ++n, trip_id: t, kind, ride, day, start_time: a || null, end_time: b || null, title, note, memo: "", place, url: "", done: false,
       sort: n * 1024, updated_by: "mi", updated_at: stamp(), deleted_at: null });
   };
   const cost = (t: string, category: Category, title: string, amount: number, by: string, on: string | null, priv = false, plan = "") =>
@@ -43,6 +43,7 @@ export function demoBackend(): Backend {
   item("k", "spot", null, "", "金箔貼りの体験", "1時間くらい");
   item("k", "spot", null, "", "妙立寺", "見学は予約が必要");
   items.find((i) => i.title === "金沢21世紀美術館")!.url = "https://www.kanazawa21.jp/";
+  items.find((i) => i.title === "近江町市場で海鮮丼")!.memo = "お店の候補\n・入口の近くの店(早い時間から並ぶ)\n・2階の食堂(席が広い)\n\n母は生ものが苦手なので、焼き魚もある店にする。カニを送るなら、住所のメモを忘れずに。\n保冷バッグを持っていく。";
   for (const t of ["新幹線の指定席を受け取る", "旅館に夕食の人数を連絡", "カイロと折りたたみ傘", "モバイルバッテリー"]) item("k", "todo", null, "", t);
   items[items.length - 4].done = true;
   cost("k", "move", "新幹線 行き 4人分", 56720, "me", "2026-12-10", false, "東京 → 金沢");
@@ -102,7 +103,7 @@ export function demoBackend(): Backend {
     async insert(table, row) {
       await wait();
       const base = table === "trip_items"
-        ? { ride: null, day: null, start_time: null, end_time: null, title: "", place: "", url: "", note: "", done: false, sort: 0 }
+        ? { ride: null, day: null, start_time: null, end_time: null, title: "", place: "", url: "", note: "", memo: "", done: false, sort: 0 }
         : { item_id: null, category: "other", title: "", paid_on: null, paid_by: null, private: false, created_by: ME };
       const r = { ...base, ...row, updated_by: ME, updated_at: stamp(), deleted_at: null } as unknown as Rows[typeof table];
       list(table).push(r);

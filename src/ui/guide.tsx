@@ -31,7 +31,7 @@ const PAGES: Page[] = [
   { icon: "list", title: "行程に予定を入れる", lead: "旅行を開いて日付を選び、「予定を追加」を押します。時刻を入れると、早い順に並びます。",
     pic: <><Item t="7:20" end="9:35" icon="shinkansen" hot title="東京 → 京都" price="¥28,340" /><Item t="10:30" icon="spot" title="清水寺" sub="混む前に着きたい" link /></>,
     tips: [<>種類は6つあり、「移動」では乗り物も選べます。<Pics list={[...(["move", "stay", "spot", "onsen", "meal", "other"] as const).map((k): [IconName, string] => [k, KIND[k]]), ...(Object.keys(RIDE) as Ride[]).map((k): [IconName, string] => [k, RIDE[k]])]} /></>,
-      "予定を押すと、内容を直せます。「費用」に入れた金額は、旅行の合計にも足されます。", <>「リンク」にURLを入れると <Icon n="link" s={16} /> が出て、押すと開きます。「場所」を入れると地図も開けます。</>] },
+      "「一言コメント」は、行程としおりに出ます。長い文は、下の「メモ」に書けます。", "予定を押すと、内容を直せます。「費用」に入れた金額は、旅行の合計にも足されます。", <>「リンク」にURLを入れると <Icon n="link" s={16} /> が出て、押すと開きます。「場所」を入れると地図も開けます。</>] },
   { icon: "spot", title: "行きたい場所とやること", lead: "まだ日にちが決まらない場所は「行きたい場所」へ、持ち物や予約は「やること」へ入れます。",
     pic: <><Item icon="meal" title="湯豆腐の店" sub="母のおすすめ" /><div className="glass group"><Tick on text="新幹線の予約" /><Tick text="モバイルバッテリー" /></div></>,
     tips: ["行きたい場所を押して日付を選ぶと、その日の行程へ移ります。", "やることの丸を押すと、済みになります。印は全員に見えます。"] },

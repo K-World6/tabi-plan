@@ -45,6 +45,7 @@ select pg_temp.ok('自分のチームの旅行だけ見える', (select array_ag
 select pg_temp.ok('同じチームの人だけ名前が見える', (select array_agg(display_name order by display_name) from public.profiles)=array['A','B']);
 insert into public.trip_items(id,trip_id,kind,title) values('20000000-0000-0000-0000-000000000001',:t1,'spot','B予定');
 select pg_temp.ok('乗り物を選べて、決めた種類だけが入る', pg_temp.hits($$update public.trip_items set ride='ship'$$)=1 and pg_temp.denied($$update public.trip_items set ride='rocket'$$) and pg_temp.hits($$update public.trip_items set ride=null$$)=1);
+select pg_temp.ok('長いメモを書けて、1万文字までに限る', pg_temp.hits($$update public.trip_items set memo=repeat('あ',10000)$$)=1 and pg_temp.denied($$update public.trip_items set memo=repeat('あ',10001)$$) and pg_temp.hits($$update public.trip_items set memo=''$$)=1);
 select pg_temp.ok('種類に温泉を選べて、知らない種類は入らない', pg_temp.hits($$update public.trip_items set kind='onsen'$$)=1 and pg_temp.denied($$update public.trip_items set kind='zoo'$$) and pg_temp.hits($$update public.trip_items set kind='spot'$$)=1);
 select pg_temp.ok('ほかのチームの旅行には書けない', pg_temp.denied($$insert into public.trip_items(trip_id,kind) values('10000000-0000-0000-0000-000000000002','spot')$$));
 select pg_temp.ok('ほかのチームには旅行を作れない', pg_temp.denied($$select public.create_trip(gen_random_uuid(),'30000000-0000-0000-0000-000000000002','x')$$));

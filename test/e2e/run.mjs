@@ -55,11 +55,11 @@ try {
   // ── 同時編集 ──
   await sync(a); await a.waitForSelector("text=Beni");
   await a.click("text=兼六園"); await b.click("text=兼六園");
-  await field(a, "メモ").fill("Aのメモ"); await field(b, "地図で").fill("Bの場所"); await submit(a); await submit(b);
+  await field(a, "一言コメント").fill("Aのメモ"); await field(b, "地図で").fill("Bの場所"); await submit(a); await submit(b);
   assert.equal(sql("select note||'/'||place from trip_items where title='兼六園'"), "Aのメモ/Bの場所"); ok("同じ予定の別の項目を同時に直しても、両方残る");
   await sync(a); await sync(b); await a.waitForTimeout(500);
   await a.click("text=兼六園"); await b.click("text=兼六園");
-  await field(a, "メモ").fill("Aの2回目"); await field(b, "メモ").fill("Bの2回目"); await submit(a);
+  await field(a, "一言コメント").fill("Aの2回目"); await field(b, "一言コメント").fill("Bの2回目"); await submit(a);
   await b.click(".sheet-foot button"); await b.waitForSelector("text=Akiが先に直していました"); assert.equal(sql("select note from trip_items where title='兼六園'"), "Aの2回目"); ok("同じ項目が重なると、黙って消さずに知らせる");
   await b.screenshot({ path: "/tmp/shots-conflict.png" });
   await b.click("text=この入力で保存"); await b.waitForSelector(".sheet", { state: "detached" }); assert.equal(sql("select note from trip_items where title='兼六園'"), "Bの2回目"); ok("選んだ方が残る");
@@ -122,6 +122,9 @@ try {
   await a.click(".item-in:has-text('茶屋')"); await field(a, "費用").fill("1500"); await submit(a); await a.waitForSelector(".item:has-text('茶屋') >> text=¥1,500"); await a.click(".nav >> text=費用"); await a.waitForSelector(".cost:has-text('茶屋') >> text=¥1,500"); ok("予定から費用を入れて直せ、費用の一覧と合計にも出る");
   await a.click(".nav >> text=行きたい場所"); const [lp] = await Promise.all([a.waitForEvent("popup"), a.click("[aria-label=茶屋のリンクを開く]")]); assert.equal(lp.url().replace("about:blank", "https://example.com/yoyaku"), "https://example.com/yoyaku"); await lp.close(); await a.bringToFront(); await a.reload(); ok("一覧のリンクの印を押すと、リンクが開く");
   await a.click(".item-in:has-text('茶屋')"); await field(a, "費用").fill(""); await submit(a); await a.waitForSelector(".price", { state: "detached" }); assert.equal(sql("select count(*) from expenses where deleted_at is null and item_id is not null"), "0"); sql("delete from expenses where item_id is not null; delete from trip_items where title='茶屋'"); assert.equal(sql("select count(*) from expenses"), before); ok("予定の費用を空にすると、費用も消える");
+  // ── 長いメモ ──
+  await a.click(".nav >> text=行きたい場所"); await a.click("text=/^追加$/"); await field(a, "名前").fill("長い話"); await field(a, "一言コメント").fill("ひとこと"); const memo = Array.from({ length: 40 }, (_, i) => `${i + 1}行目 ${"長い文".repeat(i % 12)}`).join("\n"), mm = a.locator(".growing textarea"), h0 = await mm.evaluate((e) => e.offsetHeight);
+  await mm.fill(memo); assert(await mm.evaluate((e, h) => e.offsetHeight > h * 5 && e.scrollHeight <= e.clientHeight, h0)); await submit(a); assert.equal(sql("select note||'|'||memo from trip_items where title='長い話'"), "ひとこと|" + memo); await a.click(".item-in:has-text('ひとこと')"); assert(await mm.evaluate((e) => e.scrollHeight <= e.clientHeight && e.value.endsWith("長い文"))); await a.click("[aria-label=閉じる]"); sql("delete from trip_items where title='長い話'"); ok("長いメモは、開き直しても全文が見える高さに広がる");
   // ── 使い方 ──
   await a.goto(URL0 + "#/"); await a.click(".help"); const heads = await a.locator(".guide-name").allTextContents(); assert.equal(heads.length, 9); await a.click("text=順番に見る"); const foot = () => a.evaluate(() => document.querySelector(".guide-foot").getBoundingClientRect().top), y0 = await foot();
   for (const [i, h] of heads.entries()) { assert.equal(await a.textContent(".guide h3"), h); assert.equal(await foot(), y0); assert.equal(await a.evaluate(() => { const e = document.querySelector(".sheet-body"); return e.scrollTop + e.scrollWidth - e.clientWidth; }), 0); await a.click(i < 8 ? "text=/^次へ$/" : "text=使ってみる"); }

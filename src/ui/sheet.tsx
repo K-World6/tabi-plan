@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { errText } from "../lib/store";
 import { Icon } from "./icon";
 
@@ -56,6 +56,8 @@ export function useBusy() {
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>;
 }
+/** 書いた長さに合わせて、高さが広がる入力欄。同じ文字を後ろに敷いて高さを決める */
+export const Grow = (p: Omit<ComponentProps<"textarea">, "value"> & { value: string }) => <span className="growing" data-text={p.value}><textarea {...p} /></span>;
 export function Chips<T extends string>({ label, value, options, onPick }: {
   label: string; value: T; options: { v: T; text: string; icon?: ReactNode }[]; onPick: (v: T) => void;
 }) {
